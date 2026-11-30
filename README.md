@@ -2,7 +2,7 @@
 
 Tokyo Xtreme Racer: Drift 2 (PS2, SLUS-21394) — static recompilation project.
 
-**Status:** análise inicial. Ainda não há recompilador nem runtime.
+**Status:** o recompilador gera C que compila e linka para todas as 5.785 funções do ELF; o runtime (kernel, GS, áudio...) ainda está no começo. O jogo ainda não roda.
 
 Você precisa da **sua própria cópia** do jogo. Este repositório não contém (e nunca deve conter) o ELF,
 a ISO nem os assets.
@@ -15,6 +15,9 @@ a ISO nem os assets.
 | `r5900.py` | desassemblador R5900 (MIPS III, MMI, FPU, COP0, VU0 macro). `python tools/r5900.py SLUS_213.94 0x100008 40` |
 | `analyze.py` | acha funções, jump tables, tabelas de ponteiros e syscalls; escreve `config/` |
 | `toc.py` | lê o `BUILD.TOC` |
+| `recomp.py` | gera C (`generated/`, não versionado) a partir do ELF e de `config/` |
+
+Testes: `python tests/test_recomp.py` (precisa de gcc; não usa dados do jogo).
 
 ```sh
 python tools/analyze.py /caminho/SLUS_213.94      # regenera config/*.toml e config/report.txt

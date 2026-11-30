@@ -171,8 +171,24 @@ def main():
         return any(s <= a < e for s, e in jt_ranges)
 
     # -------------------------------------------------- function boundaries
+    jt_jrs = {pc for _a, _tg, pc in jumptables}
+
+    def noflow_before(t):
+        """True when control cannot fall into `t`: the code just before it (ignoring
+        zero padding) is jr ra / unconditional jump plus its delay slot."""
+        p = t
+        while p - 4 >= base and word(p - 4) == 0:
+            p -= 4
+        cands = [p - 8] + ([p - 4] if p < t else [])   # slot non-zero / slot swallowed by padding
+        for q in cands:
+            if q >= base and q not in jt_jrs:
+                k = decode(word(q), q).kind
+                if k in ("ret", "j") or (k == "jr"):
+                    return True
+        return False
+
     def after_return(a):
-        return a - 8 >= base and word(a - 8) == JR_RA
+        return noflow_before(a)
 
     def build(seed_set):
         starts = {a for a in seed_set if in_code(a)}
@@ -180,6 +196,8 @@ def main():
             for a in range(s, e - 8, 4):
                 if word(a) == JR_RA:
                     n = a + 8
+                    while n < e and word(n) == 0:          # alignment padding
+                        n += 4
                     if n < e and is_prologue(word(n)) and n not in jt_targets:
                         starts.add(n)
         for s, e in ranges:
@@ -193,6 +211,33 @@ def main():
                 if word(b) == 0x0000000C and (word(b - 4) >> 16) == 0x2403:
                     starts.add(b - 4)
         return sorted(starts)
+
+    # Direct branches/jumps, and which addresses are "crossed" by a conditional
+    # branch or switch (so they are inside a function, not a function start).
+    xb = []
+    diff = [0] * (len(W) + 2)
+
+    def mark(lo, hi):          # marks lo < t <= hi
+        diff[((lo - base) >> 2) + 1] += 1
+        diff[((hi - base) >> 2) + 1] -= 1
+
+    for s_, e_ in ranges:
+        for pc in range(s_, e_, 4):
+            ins = decode(word(pc), pc)
+            if ins.kind in ("b", "bl", "j", "bal") and ins.target is not None and in_code(ins.target):
+                xb.append((pc, ins.target, ins.kind))
+                if ins.kind in ("b", "bl"):
+                    mark(min(pc, ins.target), max(pc, ins.target))
+    for _a, tg, pc in jumptables:
+        mark(min([pc] + tg), max([pc] + tg))
+    crossed_map = bytearray(len(W) + 2)
+    acc = 0
+    for i_ in range(len(W)):
+        acc += diff[i_]
+        crossed_map[i_] = 1 if acc > 0 else 0
+
+    def crossed(t):
+        return bool(crossed_map[(t - base) >> 2])
 
     starts = build(seeds)
     startset = set(starts)
@@ -216,13 +261,32 @@ def main():
                 tbl = [W[k] for k in range(i, j)]
                 ptr_tables.append((a, tbl))
                 for t in tbl:
-                    if t not in startset and (is_prologue(word(t)) or after_return(t)) and t not in jt_targets:
+                    if (t not in startset and (is_prologue(word(t)) or after_return(t))
+                            and t not in jt_targets and not crossed(t)):
                         ptr_seed.add(t)
             i = max(j, i + 1)
         else:
             i += 1
     starts = build(seeds | ptr_seed)
     startset = set(starts)
+
+    # branch/jump targets that leave their own function are tail calls into another
+    # function: make them starts when control cannot fall into them (iterate: new
+    # starts can expose more cross-function references)
+    import bisect
+    xseeds = set()
+    for _round in range(3):
+        extra = set()
+        for pc, t, _k in xb:
+            if t in startset or t in jt_targets or crossed(t):
+                continue
+            if bisect.bisect_right(starts, pc) != bisect.bisect_right(starts, t) and noflow_before(t):
+                extra.add(t)
+        if not extra:
+            break
+        xseeds |= extra
+        starts = build(seeds | ptr_seed | xseeds)
+        startset = set(starts)
 
     # ---------------------------------------------------------- function sizes
     funcs = []
@@ -264,8 +328,8 @@ def main():
     rep = []
     rep.append("entry       : 0x%08x" % img.entry)
     rep.append("code ranges : " + ", ".join("0x%08x-0x%08x" % r for r in ranges))
-    rep.append("functions   : %d  (from jal: %d, from ptr tables: %d, from prologue after ret: %d)" % (
-        len(funcs), len(jal), len(ptr_seed), len(funcs) - len(jal) - len(ptr_seed) - len(ranges)))
+    rep.append("functions   : %d  (jal: %d, ptr tables: %d, cross-function jumps: %d, rest: prologue after ret / syscall stubs)" % (
+        len(funcs), len(jal), len(ptr_seed), len(xseeds)))
     rep.append("jal outside code ranges (data false positives, ignored): %d" % stray_jal)
     rep.append("size (insn) : min %d  median %d  max %d" % (sizes[0], sizes[len(sizes) // 2], sizes[-1]))
     rep.append("alignment   : " + ", ".join("%d-byte: %d" % (k, v) for k, v in sorted(align.items(), reverse=True)))

@@ -1,15 +1,14 @@
 entry       : 0x00100008
 code ranges : 0x00100000-0x003891f4
-functions   : 4686  (from jal: 3936, from ptr tables: 288, from prologue after ret: 461)
+functions   : 5785  (jal: 3936, ptr tables: 482, cross-function jumps: 30, rest: prologue after ret / syscall stubs)
 jal outside code ranges (data false positives, ignored): 0
-size (insn) : min 2  median 53  max 4444
-alignment   : 64-byte: 1127, 16-byte: 3255, 8-byte: 300, 4-byte: 4
+size (insn) : min 2  median 42  max 2929
+alignment   : 64-byte: 1379, 16-byte: 4057, 8-byte: 345, 4-byte: 4
 jump tables : 458 (7173 entries)
 jr $t9      : 14 (virtual-call thunks / indirect calls, C++ vtables)
-ptr tables  : 77 (505 entries)
+ptr tables  : 222 (2809 entries)
 syscalls    : 168 sites, 145 distinct numbers
 
-functions larger than 4000 instructions (check boundaries): 1
-  0x002b2e80  4444 insns
+functions larger than 4000 instructions (check boundaries): 0
 
 syscall numbers: -255(x1), -254(x1), -120(x1), -119(x1), -118(x1), -113(x1), -112(x1), -106(x1), -104(x1), -103(x1), -95(x1), -94(x1), -93(x1), -92(x1), -90(x1), -88(x2), -87(x1), -86(x1), -85(x2), -84(x1), -83(x1), -72(x1), -70(x1), -67(x1), -58(x1), -56(x1), -54(x1), -52(x1), -49(x1), -47(x2), -46(x1), -44(x1), -42(x1), -38(x1), -29(x1), -28(x1), -27(x1), -26(x1), 0(x1), 1(x1), 2(x1), 3(x1), 4(x1), 5(x1), 6(x1), 7(x1), 8(x1), 9(x1), 10(x1), 11(x1), 12(x1), 13(x1), 14(x1), 15(x1), 16(x2), 17(x1), 18(x2), 19(x1), 20(x1), 21(x1), 22(x1), 23(x1), 32(x1), 33(x1), 34(x1), 35(x2), 36(x1), 37(x1), 39(x1), 40(x1), 41(x1), 43(x1), 45(x1), 47(x1), 48(x1), 50(x1), 51(x1), 53(x1), 55(x1), 57(x1), 59(x1), 60(x2), 61(x2), 62(x1), 63(x1), 64(x1), 65(x1), 66(x1), 68(x1), 69(x1), 71(x1), 73(x1), 74(x1), 75(x1), 76(x1), 77(x1), 78(x1), 79(x1), 80(x1), 81(x1), 82(x1), 84(x1), 85(x1), 86(x2), 87(x2), 88(x1), 89(x2), 90(x5), 91(x4), 92(x1), 93(x1), 94(x1), 95(x1), 96(x1), 97(x1), 98(x1), 99(x1), 100(x1), 102(x1), 107(x1), 108(x1), 109(x1), 110(x1), 111(x1), 112(x1), 113(x1), 114(x1), 115(x1), 116(x6), 117(x1), 118(x1), 119(x1), 120(x1), 121(x1), 122(x1), 123(x1), 124(x1), 125(x1), 126(x1), 127(x1), 128(x1), 130(x1), 131(x1), 252(x1), 253(x1)
