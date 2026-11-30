@@ -1,0 +1,22 @@
+# Never commit game data: the user supplies their own copy.
+*.iso
+*.bin
+*.elf
+SLUS_*
+SLES_*
+BUILD.DAT
+BUILD.TOC
+*.IRX
+*.irx
+*.PSS
+*.pss
+game/
+assets/
+
+# Python / build
+__pycache__/
+*.pyc
+build/
+out/
+.vscode/
+.idea/
