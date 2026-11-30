@@ -292,7 +292,8 @@ def main():
     srcs = [os.path.join(tmp, f) for f in os.listdir(tmp) if f.endswith(".c")]
     cmd = [cc(), "-O1", "-Wall", "-Wno-unused-label", "-Wno-unused-variable", "-I", tmp,
            "-I", os.path.join(ROOT, "runtime", "include"), "-o", exe,
-           os.path.join(HERE, "harness.c"), os.path.join(ROOT, "runtime", "src", "dispatch.c")] + srcs + ["-lm"]
+           os.path.join(HERE, "harness.c"), os.path.join(ROOT, "runtime", "src", "dispatch.c"),
+           os.path.join(ROOT, "runtime", "src", "mmi.c")] + srcs + ["-lm"]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
         print(r.stderr)
@@ -364,6 +365,19 @@ def main():
     check("jalr: slot runs before call", reg(o, "v0"), 30)
     check("jalr: continues after call", reg(o, "v1"), 31)
     print()
+    print("MMI unit tests:")
+    mexe = os.path.join(tmp, "test_mmi")
+    r = subprocess.run([cc(), "-O1", "-Wall", "-I", os.path.join(ROOT, "runtime", "include"),
+                        os.path.join(HERE, "test_mmi.c"), os.path.join(ROOT, "runtime", "src", "mmi.c"),
+                        "-o", mexe], capture_output=True, text=True)
+    if r.returncode:
+        print(r.stderr)
+        fails.append("mmi build")
+    else:
+        p = subprocess.run([mexe], capture_output=True, text=True)
+        print("  " + p.stdout.strip().splitlines()[-1])
+        if p.returncode:
+            fails.append("mmi tests")
     print("stats:", dict(gen.stats["unimpl"]) or "no unimplemented mnemonics")
     if fails:
         sys.exit("%d check(s) failed" % len(fails))

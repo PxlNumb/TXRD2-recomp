@@ -208,7 +208,8 @@ def main():
             # SDK syscall stubs have no prologue and are only reached via jal;
             # a stub starts at `addiu v1, zero, N` right before `syscall`
             for b in range(s + 4, e, 4):
-                if word(b) == 0x0000000C and (word(b - 4) >> 16) == 0x2403:
+                if (word(b) == 0x0000000C and (word(b - 4) >> 16) == 0x2403
+                        and noflow_before(b - 4)):      # else: inline syscall inside a function
                     starts.add(b - 4)
         return sorted(starts)
 

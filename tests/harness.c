@@ -21,7 +21,6 @@ u32 ee_cop0_read(R5900Ctx *c, int r) { (void)c; die("cop0_read", r, 0); return 0
 void ee_cop0_write(R5900Ctx *c, int r, u32 v) { (void)c; die("cop0_write", r, v); }
 int ee_cop0_cond(R5900Ctx *c) { (void)c; return 0; }
 void ee_cop0_op(R5900Ctx *c, u32 w) { (void)c; die("cop0_op", w, 0); }
-void ee_mmi(R5900Ctx *c, u32 w) { (void)c; die("mmi", w, 0); }
 void ee_cop2(R5900Ctx *c, u32 w) { (void)c; die("cop2", w, 0); }
 u32 ee_cfc2(R5900Ctx *c, int r) { (void)c; die("cfc2", r, 0); return 0; }
 void ee_ctc2(R5900Ctx *c, int r, u32 v) { (void)c; die("ctc2", r, v); }

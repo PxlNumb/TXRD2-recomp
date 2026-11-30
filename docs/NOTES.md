@@ -35,7 +35,7 @@ MOV\                  vídeos .PSS (MPEG-2): MV0, MV1, MV2
 
 ### Números (gerados por `tools/analyze.py`)
 
-- 5.785 funções (3.936 por `jal`, 482 por tabelas de ponteiros, o resto por prólogo após retorno, saltos entre funções e stubs de syscall). 100% terminam em `jr ra`/`j`/`jr` + delay slot.
+- 5.780 funções (3.936 por `jal`, 482 por tabelas de ponteiros, o resto por prólogo após retorno, saltos entre funções e stubs de syscall). 100% terminam em `jr ra`/`j`/`jr` + delay slot.
 - ~94% das funções começam alinhadas em 16 bytes (99% das achadas por tabelas de ponteiros): útil como heurística. As achadas só por tabela de ponteiros quase nunca têm prólogo (7%): são métodos virtuais pequenos.
 - 458 jump tables de `switch` (7.173 entradas); todas com alvos dentro da função do `jr`.
 - 222 tabelas de ponteiros de código em dados (vtables/callbacks), 2.809 entradas.
@@ -73,15 +73,19 @@ Em aberto:
 
 ## Recompilador (`tools/recomp.py`) — estado
 
-- Gera C para as 5.785 funções (~657 mil instruções MIPS, ~36 MB de C em 49 arquivos) em ~2 s.
+- Gera C para as 5.780 funções (~657 mil instruções MIPS, ~36 MB de C em 49 arquivos) em ~2 s.
 - **Todo o C compila** (gcc) e **linka** em um executável de ~19 MB junto com `runtime/`. 0 destinos de salto/chamada não resolvidos, 0 mnemônicos não implementados.
 - `tests/test_recomp.py` compila e executa código MIPS sintético e confere o resultado: condição do branch avaliada antes do delay slot, slot em branch tomado, branch-likely, recursão com pilha, `switch` por jump table, `lwl/lwr/swl/swr`, `div`, extensão de sinal, laços, tail call e `jalr`. 30 verificações passam.
 - Semântica de FPU é IEEE simples (o EE real não tem NaN/Inf e arredonda para zero): a revisitar por jogo.
+- MMI implementado em `runtime/src/mmi.c` (30 testes unitários, valores esperados calculados à mão da especificação).
+  Não implementadas (o jogo não usa): PMULT*/PMADD*/PMSUB*/PHMADH/PHMSBH/PDIV*, PMTHL e a maioria das variantes de PMFHL.
 - Ainda **não implementado no runtime** (o código gerado chama estas funções):
-  - MMI: 25 mnemônicos distintos usados (paddh, psrlh, pcpyld, qfsrv, pextlb, padduw, pnor, pand, ...), ~400 sítios.
   - VU0 macro: 35 mnemônicos (vnop, vadd, vmulax, vsub, vclipw, vmul, vmaddw, ...), ~400 sítios.
-  - Kernel (syscalls), DMA, SIF/RPC, GS.
-- O `crt0` real roda até a primeira instrução MMI (`padduw`), como esperado.
+  - Kernel (syscalls, threads, semáforos, interrupções), DMA, SIF/RPC, GS.
+- Smoke test: o `crt0` real executa nativamente (zera registradores, limpa o BSS) e chega na syscall 60 (`SetupThread`).
+  Esse teste achou um bug no analisador (stubs de syscall cortavam funções com syscall inline): corrigido.
+- O gerador agora trata explicitamente funções que podem "cair" no fim (3 hoje, todas terminando em `jal` para
+  função que provavelmente não retorna) e as reporta em `generated/stats.txt`.
 
 ## Próximos passos
 

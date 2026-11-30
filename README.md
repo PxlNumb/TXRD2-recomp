@@ -2,7 +2,7 @@
 
 Tokyo Xtreme Racer: Drift 2 (PS2, SLUS-21394) — static recompilation project.
 
-**Status:** o recompilador gera C que compila e linka para todas as 5.785 funções do ELF; o runtime (kernel, GS, áudio...) ainda está no começo. O jogo ainda não roda.
+**Status:** o recompilador gera C que compila e linka para todas as 5.780 funções do ELF; o runtime (kernel, GS, áudio...) ainda está no começo. O `crt0` real já executa até a primeira syscall do kernel; o jogo ainda não roda.
 
 Você precisa da **sua própria cópia** do jogo. Este repositório não contém (e nunca deve conter) o ELF,
 a ISO nem os assets.

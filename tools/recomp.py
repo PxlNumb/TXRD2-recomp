@@ -354,7 +354,7 @@ class Gen:
         self.jt = {jr: ents for jr, ents in jumptables}
         self.hle = hle or {}
         self.stats = {"mmi": Counter(), "cop2": Counter(), "unimpl": Counter(),
-                      "unresolved": Counter(), "slot_branch": 0, "insns": 0}
+                      "unresolved": Counter(), "slot_branch": 0, "insns": 0, "fallthrough": 0}
 
     def gen(self, start, end):
         if start in self.hle:
@@ -407,11 +407,13 @@ class Gen:
             return "c->r[31].sd[0] = (s64)(s32)0x%xu;" % (pc + 8)
 
         pc = start
+        last_terminal = False
         while pc < end:
             ins = getdec(pc)
             if pc in labels:
                 out.append("L_%08x:;" % pc)
             k = ins.kind
+            last_terminal = k in ("j", "ret", "jr", "syscall") or ins.mn == "break"
             if k in ("b", "bl", "bal", "j", "jal", "jalr", "ret", "jr"):
                 sl = slot_stmts(pc)
                 label_in_slot = (pc + 4) in labels
@@ -478,6 +480,15 @@ class Gen:
                     r = ["ee_unimplemented(c, 0x%08xu, 0x%08xu);" % (ins.word, pc)]
                 emit(r)
             pc += 4
+        if not last_terminal:
+            # control can run off the end of the function: continue in whatever follows
+            st["fallthrough"] += 1
+            nxt = end
+            for _ in range(16):                    # skip alignment padding
+                if img.u32(nxt) != 0:
+                    break
+                nxt += 4
+            emit([call(nxt)])
         out.append("    return;")
         out.append("}")
         return "\n".join(out) + "\n"
@@ -542,6 +553,7 @@ def stats_text(gen, nfiles, nfuncs):
     s = gen.stats
     lines = ["functions: %d  instructions: %d  files: %d" % (nfuncs, s["insns"], nfiles),
              "delay-slot branches (unsupported): %d" % s["slot_branch"],
+             "functions that can fall through their last instruction: %d" % s["fallthrough"],
              "unresolved call/tail targets (not function starts): %d distinct" % len(s["unresolved"]),
              "unimplemented mnemonics: " + (", ".join("%s(%d)" % kv for kv in s["unimpl"].most_common()) or "none"),
              "", "MMI mnemonics needing runtime support:",
