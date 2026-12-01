@@ -58,18 +58,34 @@ Há strings de erro do SDK (`sceGsPutDrawEnv`, `sceCdStRead`...) úteis para ide
 Os dois `XVI_*` são módulos de áudio próprios do jogo: o protocolo RPC deles precisa ser descoberto
 (ou o IOP emulado).
 
-## BUILD.TOC
+## BUILD.TOC e compressão dos assets
 
-Ver `tools/toc.py`. Resumo: cabeçalho de 16 bytes (contagem = 19.869 + 3 palavras desconhecidas), depois
+Ver `tools/toc.py` e `tools/ucl.py`. Cabeçalho de 16 bytes (contagem = 19.869 + 3 palavras desconhecidas), depois
 entradas de 16 bytes `(setor_inicial, tamanho, aux, flags)`. Setor = 2048 bytes. A última entrada termina
 exatamente no tamanho do `BUILD.DAT`. O jogo acessa arquivos por **índice**, não por nome.
 
+**Confirmado com 4 amostras reais** (entradas 0, 1, 2 e 10000):
+
+- `aux` = **tamanho descomprimido**. Em todas as amostras ele é igual ao `block_size` do fluxo UCL.
+- Cada entrada comprimida é um contêiner **UCL** (`00 e9 'UCL' ff 01 1a`), método `0x2B` = NRV2B, nível 7, com um bloco
+  (campos big endian: flags, método, nível, block_size; depois `out_len`, `in_len`, dados, terminador 0).
+- O fluxo de bits é a variante **NRV2B LE32** (`ucl_nrv2b_decompress_le32`): bits de controle vêm de palavras
+  de 32 bits little endian, MSB primeiro. O decodificador "8 bits" do `uclpack` **não** funciona nesses dados.
+- Validação: os 4 decodificam para exatamente `aux` bytes, consumindo todo o fluxo. As entradas 1 e 2 viram
+  texturas **TIM2** (320x448, 8 bpp, paleta de 256 cores) cujo cabeçalho fecha com o tamanho do arquivo
+  (`16 + total == tamanho`, `cabeçalho + paleta + imagem == total`).
+- `tests/test_ucl.py` testa o decodificador com um codificador escrito no próprio teste (10 casos; sem dados do jogo).
+
+Conteúdo das amostras: entrada 0 = 27.806 bytes de dados binários (aparece o float 1.0 no início); 1 e 2 = TIM2;
+10000 = 13.312 bytes de dados binários.
+
 Em aberto:
 
-- `aux` > `size` em 99% das entradas: provavelmente tamanho descomprimido (confirmar no código que lê o pacote).
-- `flags`: significado desconhecido.
+- `flags`: 0 nas entradas 0–2 e 11 na 10000; significado desconhecido (tipo de recurso?).
+- ~270 entradas têm `aux` = 0: provavelmente guardadas sem compressão (a verificar com amostras).
 - Entradas 3027–3098 (72) quebram a contiguidade. A 3027 tem 1.102.381.056 bytes (≈ área dos vídeos);
   as 71 seguintes têm "tamanhos" terminando em `…004` e soma que não bate. Layout diferente, a decodificar.
+- Formato dos dados não-TIM2 (modelos, pistas, áudio) e se há mais de um bloco UCL em entradas maiores.
 
 ## Recompilador (`tools/recomp.py`) — estado
 
@@ -92,5 +108,5 @@ Em aberto:
 1. Identificar as funções do SDK por assinatura (strings + padrões de código) e marcá-las como HLE.
 2. Gerador de C a partir de `functions.toml` (primeiro as funções "folha", sem chamadas).
 3. Runtime mínimo: memória do EE (32 MB, mesmos endereços), registradores 128-bit, syscalls do kernel.
-4. Camada de disco: ler `BUILD.DAT` por setor/índice; descobrir compressão.
+4. Camada de disco: ler `BUILD.DAT` por setor/índice e descomprimir UCL (decodificador em Python pronto; falta a versão em C para o runtime).
 5. Backend do GS (Vulkan/D3D12/OpenGL), VU1, áudio (XVI), vídeo (PSS).

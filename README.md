@@ -15,9 +15,10 @@ a ISO nem os assets.
 | `r5900.py` | desassemblador R5900 (MIPS III, MMI, FPU, COP0, VU0 macro). `python tools/r5900.py SLUS_213.94 0x100008 40` |
 | `analyze.py` | acha funções, jump tables, tabelas de ponteiros e syscalls; escreve `config/` |
 | `toc.py` | lê o `BUILD.TOC` |
+| `ucl.py` | descompressor UCL/NRV2B dos assets do `BUILD.DAT` |
 | `recomp.py` | gera C (`generated/`, não versionado) a partir do ELF e de `config/` |
 
-Testes: `python tests/test_recomp.py` (precisa de gcc; não usa dados do jogo).
+Testes (não usam dados do jogo): `python tests/test_recomp.py` (precisa de gcc) e `python tests/test_ucl.py`.
 
 ```sh
 python tools/analyze.py /caminho/SLUS_213.94      # regenera config/*.toml e config/report.txt

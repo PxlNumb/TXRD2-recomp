@@ -6,9 +6,12 @@ Layout (little endian), verified against the real file:
     header  16 bytes : u32 entry_count, 3 x u32 (unknown, probably ids/checksums)
     entry   16 bytes : u32 start_sector   (2048-byte sectors inside BUILD.DAT)
                        u32 size           (bytes)
-                       u32 aux            (larger than size for ~99% of entries:
-                                           probably the uncompressed size - unconfirmed)
-                       u32 flags          (non-zero for ~2/3 of entries: type? - unknown)
+                       u32 aux            uncompressed size (confirmed on 4 samples: it equals the
+                                           block_size of the UCL stream stored in the entry; 0 for
+                                           ~270 entries, probably stored raw - unconfirmed)
+                       u32 flags          (0 on three samples, 11 on entry 10000: type id? - unknown)
+
+Each compressed entry is a UCL container (NRV2B, LE32 bit stream): see tools/ucl.py.
 
 Entries are contiguous (start[i+1] == start[i] + ceil(size[i] / 2048)) except
 for entries 3027..3098, a different structure that lives in the video area
@@ -18,6 +21,7 @@ Usage:
     toc.py BUILD.TOC                       summary
     toc.py BUILD.TOC list [first] [count]  print entries
     toc.py BUILD.TOC extract BUILD.DAT INDEX OUT   copy the raw bytes of one entry
+    toc.py BUILD.TOC unpack BUILD.DAT INDEX OUT    same, but decompress UCL entries
 """
 import struct
 import sys
@@ -70,6 +74,22 @@ def main(argv):
             f.seek(off)
             open(out, "wb").write(f.read(size))
         print("wrote %d bytes from offset 0x%x" % (size, off))
+    elif cmd == "unpack":
+        import ucl
+        dat, idx, out = argv[3], int(argv[4]), argv[5]
+        off, size = toc.raw_extent(idx)
+        with open(dat, "rb") as f:
+            f.seek(off)
+            raw = f.read(size)
+        if raw[:8] == ucl.MAGIC:
+            data, info = ucl.unpack(raw)
+            aux = toc.entries[idx][2]
+            note = "" if aux == len(data) else "  WARNING: TOC aux=%d differs" % aux
+            print("entry %d: %d -> %d bytes (UCL)%s" % (idx, size, len(data), note))
+        else:
+            data = raw
+            print("entry %d: %d bytes, not UCL: written as is" % (idx, size))
+        open(out, "wb").write(data)
     else:
         print(__doc__)
 
