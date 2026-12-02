@@ -5,3 +5,28 @@ vram = 0x0011de08
 name = "kernel_probe"
 # libkernel init: scans EE kernel memory (0x80000000..0x80080000) with syscall 0x83 to
 # locate kernel structures. There is no real kernel here, so it does nothing.
+
+[[hle]]
+vram = 0x00117160
+name = "sif_init_rpc"
+# sceSifInitRpc: handshake with the IOP (waits for the IOP to set SREG). IOP is simulated: no-op.
+
+[[hle]]
+vram = 0x00117908
+name = "sif_bind_rpc"
+
+[[hle]]
+vram = 0x00117ae8
+name = "sif_call_rpc"
+
+[[hle]]
+vram = 0x0011d2d0
+name = "sif_reboot_iop"
+
+[[hle]]
+vram = 0x0011d280
+name = "sif_sync_iop"
+
+[[hle]]
+vram = 0x0011cda0
+name = "sif_load_module"

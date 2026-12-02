@@ -264,6 +264,20 @@ static int sema_waiters(int sid) {
     return n;
 }
 
+/* SIF registers: 0x80000000|n are software regs (shared with the IOP), others hardware regs.
+ * SMFLAG (4) reports "IOP booted and SIF/CMD initialised" so the SDK's init handshake finishes. */
+static u32 g_sif_dma_id;
+static u32 g_sif_sreg[32];
+static u32 g_sif_reg[8] = { [4] = 0x10000u | 0x20000u | 0x40000u };
+static void sif_reg_set(u32 r, u32 v) {
+    if (r & 0x80000000u) g_sif_sreg[r & 31] = v;
+    else if (r < 8) g_sif_reg[r] = v;
+}
+static u32 sif_reg_get(u32 r) {
+    if (r & 0x80000000u) return g_sif_sreg[r & 31];
+    return r < 8 ? g_sif_reg[r] : 0;
+}
+
 /* ---- the syscall dispatcher ------------------------------------------------------------------------ */
 static int thread_of(R5900Ctx *c) {
     for (int i = 1; i < MAX_THREADS; i++)
@@ -532,6 +546,44 @@ void ee_syscall(R5900Ctx *c) {
         break;
     case 0x14: case 0x15: case 0x16: case 0x17: /* Enable/DisableIntc/Dmac */
         ret = 0;
+        break;
+    case 0x12: { /* AddDmacHandler(channel, handler, next, arg): stored beside INTC handlers */
+        int id = 0;
+        for (int i = 1; i < MAX_INTC; i++)
+            if (!intc[i].used) { id = i; break; }
+        if (!id) { ret = KE_ERROR; break; }
+        intc[id].used = 1;
+        intc[id].cause = 0x100 + (int)a0;
+        intc[id].handler = a1;
+        intc[id].arg = a3;
+        ret = id;
+        break;
+    }
+    case 0x13: /* RemoveDmacHandler(channel, id) */
+        if (a1 < MAX_INTC) intc[a1].used = 0;
+        break;
+    case 0x5A: /* QueryBootMode */
+    case 0x5B: /* GetThreadTLS */
+        ret = 0;
+        break;
+    case 0x74: /* SetSyscall(num, addr): user overrides of kernel syscalls - recorded only */
+        ret = 0;
+        break;
+    /* ---- SIF (the IOP link is simulated: see docs/NOTES.md) ----------------------------------- */
+    case 0x76: /* SifDmaStat(id): -1 = finished */
+        ret = -1;
+        break;
+    case 0x77: /* SifSetDma(list, count): transfer "completes" instantly; returns a non-zero id */
+        ret = ++g_sif_dma_id;
+        break;
+    case 0x78: /* SifSetDChain */
+        break;
+    case 0x79: /* SifSetReg(reg, val) */
+        sif_reg_set(a0, a1);
+        ret = 0;
+        break;
+    case 0x7A: /* SifGetReg(reg) */
+        ret = (s32)sif_reg_get(a0);
         break;
     case 0x64: case 0x68: /* FlushCache, SyncDCache */
         break;

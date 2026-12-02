@@ -121,3 +121,15 @@ Host driver loads the ELF, `ee_kernel_init`, calls the entry. Findings so far:
 - C++ static constructors (23 stubs, 0x3E0C00–0x3E1AB8, table at 0x3E1AC0) sit after the data; added as
   `EXTRA_RANGES` in tools/analyze.py (5804 functions now). `main()` (0x131dd0) is reached and ctors run.
 - Next wall: SIF/RPC init (waits for the IOP) — needs SIF HLE.
+
+## Boot trace, round 2 (SIF/CD/GS)
+SDK routines replaced by HLE (config/hle.toml → runtime/src/hle.c, sif.c):
+`0x11de08` kernel probe, `0x117160` sceSifInitRpc, `0x117908` sceSifBindRpc, `0x117ae8` sceSifCallRpc,
+`0x11d2d0` sceSifRebootIop (image "cdrom0:\IRX\IOPRP300.IMG;1"), `0x11d280` sceSifSyncIop, `0x11cda0` sceSifLoadModule.
+RPC servers are registered with `ee_sif_register(id, handler)`; calls complete synchronously.
+RPC ids seen: 0x80000592 (sceCdInit, unhandled → recv zeroed), 0x80000003 (bind only).
+Kernel additions: SIF syscalls 0x76–0x7A (SMFLAG reports IOP booted), Add/RemoveDmacHandler, EI/DI via cop0 Status.EIE.
+`runtime/src/hw.c`: INTC (STAT/MASK), GS CSR with 59.94 Hz vblank from the host clock, other regs stored + logged once.
+Seen next: GS PMODE/SMODE2/DISPFB.. writes, DMA ch 9/10/… (0x1000A000, 0x10009000, 0x10003C00), syscall 0x7c,
+then **first VU0 macro instruction (cfc2 vi29)** — VU0 runtime is the next wall.
+Unknown RPC/IRX services needed: cdvd, (sound/pad/mc not yet reached).

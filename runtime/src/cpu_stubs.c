@@ -4,12 +4,16 @@
 #include <stdlib.h>
 #include "r5900.h"
 
-static u32 cop0[32] = { [12] = 0x70000000u /* Status: CU0-2 on */, [15] = 0x00002E20u /* PRId */ };
+static u32 cop0[32] = { [12] = 0x70010000u /* Status: CU0-2 on */, [15] = 0x00002E20u /* PRId */ };
 
 u32 ee_cop0_read(R5900Ctx *c, int r) { (void)c; return cop0[r & 31]; }
 void ee_cop0_write(R5900Ctx *c, int r, u32 v) { (void)c; cop0[r & 31] = v; }
 int ee_cop0_cond(R5900Ctx *c) { (void)c; return 1; }   /* BC0x: bus/cache conditions assumed ok */
-void ee_cop0_op(R5900Ctx *c, u32 w) { (void)c; (void)w; } /* ei/di/eret/tlb: no-ops (single host) */
+void ee_cop0_op(R5900Ctx *c, u32 w) {   /* EI/DI toggle Status.EIE (bit 16); eret/tlb ops: no-ops */
+    (void)c;
+    if (w == 0x42000038u) cop0[12] |= 1u << 16;
+    else if (w == 0x42000039u) cop0[12] &= ~(1u << 16);
+}
 
 void ee_break(R5900Ctx *c, u32 pc) { (void)c; fprintf(stderr, "guest BREAK at %08x\n", pc); exit(98); }
 void ee_unimplemented(R5900Ctx *c, u32 w, u32 pc) {

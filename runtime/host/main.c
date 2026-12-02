@@ -37,18 +37,6 @@ static int load_elf(const char *path, u8 *ram, u32 *entry) {
     return 1;
 }
 
-/* Hardware access: log (first N) and return 0 so we can see what the game touches. */
-static int hw_log;
-u32 ee_hw_read(R5900Ctx *c, u32 a, int s) {
-    (void)c;
-    if (hw_log++ < 200) fprintf(stderr, "hw read%d  %08x\n", s * 8, a);
-    return 0;
-}
-void ee_hw_write(R5900Ctx *c, u32 a, u64 v, int s) {
-    (void)c;
-    if (hw_log++ < 200) fprintf(stderr, "hw write%d %08x = %llx\n", s * 8, a, (unsigned long long)v);
-}
-
 int main(int argc, char **argv) {
     if (argc < 2) { fprintf(stderr, "usage: %s SLUS_213.94\n", argv[0]); return 2; }
     g_ram = calloc(1, EE_RAM_SIZE);
