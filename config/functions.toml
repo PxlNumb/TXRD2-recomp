@@ -4008,7 +4008,12 @@ src = "call"
 
 [[function]]
 vram = 0x0012B478
-size = 0x114
+size = 0xD8
+src = "prologue"
+
+[[function]]
+vram = 0x0012B550
+size = 0x3C
 src = "prologue"
 
 [[function]]
@@ -4203,8 +4208,23 @@ src = "call"
 
 [[function]]
 vram = 0x0012E278
-size = 0x2DC
+size = 0x174
 src = "call"
+
+[[function]]
+vram = 0x0012E3F0
+size = 0xB4
+src = "prologue"
+
+[[function]]
+vram = 0x0012E4A8
+size = 0x70
+src = "prologue"
+
+[[function]]
+vram = 0x0012E518
+size = 0x3C
+src = "prologue"
 
 [[function]]
 vram = 0x0012E558
@@ -4218,8 +4238,13 @@ src = "call"
 
 [[function]]
 vram = 0x0012E608
-size = 0x5C0
+size = 0x590
 src = "call"
+
+[[function]]
+vram = 0x0012EB98
+size = 0x30
+src = "prologue"
 
 [[function]]
 vram = 0x0012EBC8
@@ -4278,12 +4303,22 @@ src = "call"
 
 [[function]]
 vram = 0x0012F200
-size = 0xE0
+size = 0x60
+src = "prologue"
+
+[[function]]
+vram = 0x0012F260
+size = 0x80
 src = "prologue"
 
 [[function]]
 vram = 0x0012F2E0
-size = 0x84
+size = 0x64
+src = "prologue"
+
+[[function]]
+vram = 0x0012F348
+size = 0x1C
 src = "prologue"
 
 [[function]]

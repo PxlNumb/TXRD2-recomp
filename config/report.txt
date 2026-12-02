@@ -1,9 +1,9 @@
 entry       : 0x00100008
 code ranges : 0x00100000-0x003891f4, 0x003e0c00-0x003e1ab8
-functions   : 5804  (jal: 3939, ptr tables: 491, cross-function jumps: 31, rest: prologue after ret / syscall stubs)
+functions   : 5811  (jal: 3939, ptr tables: 491, cross-function jumps: 26, rest: prologue after ret / syscall stubs)
 jal outside code ranges (data false positives, ignored): 0
 size (insn) : min 2  median 42  max 2929
-alignment   : 64-byte: 1384, 16-byte: 4075, 8-byte: 345
+alignment   : 64-byte: 1384, 16-byte: 4078, 8-byte: 349
 jump tables : 458 (7173 entries)
 jr $t9      : 14 (virtual-call thunks / indirect calls, C++ vtables)
 ptr tables  : 223 (2832 entries)

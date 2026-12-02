@@ -292,6 +292,11 @@ void ee_syscall(R5900Ctx *c) {
     u32 a0 = c->r[4].uw[0], a1 = c->r[5].uw[0], a2 = c->r[6].uw[0], a3 = c->r[7].uw[0], a4 = c->r[8].uw[0];
     s32 ret = 0;
     int self = thread_of(c);
+    static int trace = -1, traced;
+    if (trace < 0) trace = getenv("EE_TRACE_SYSCALLS") != 0;
+    if (trace && traced++ < 300)
+        fprintf(stderr, "syscall %s%02x a0=%08x a1=%08x a2=%08x a3=%08x ra=%08x\n", from_int ? "i" : "", call, a0, a1, a2, a3,
+                c->r[31].uw[0]);
 
     switch (call) {
     /* ---- startup ------------------------------------------------------------------------------ */
@@ -590,6 +595,9 @@ void ee_syscall(R5900Ctx *c) {
     case 0x73: /* SetVSyncFlag(flag1*, flag2*) */
         g_vsync_flag[0] = a0;
         g_vsync_flag[1] = a1;
+        break;
+    case 0x7C: /* Deci2Call: debugger link, absent */
+        ret = 0;
         break;
     case 0x7F: /* GetMemorySize */
         ret = (s32)EE_RAM_SIZE;

@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "ee_kernel.h"
+#include "ee_sif.h"
 #include "r5900.h"
 
 static u8 *g_ram, *g_spad;
@@ -47,6 +48,7 @@ int main(int argc, char **argv) {
     c->ram = g_ram;
     c->spad = g_spad;
     ee_kernel_init(c);
+    ee_iop_services_init();
     c->r[29].ud[0] = EE_RAM_SIZE - 0x10;
     fprintf(stderr, "entry %08x\n", entry);
     ee_call(c, entry);

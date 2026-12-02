@@ -24,3 +24,6 @@ void hle_sif_load_module(R5900Ctx *c) {
     fprintf(stderr, "hle: sceSifLoadModule(\"%s\")\n", (const char *)ee_ptr(c, c->r[4].uw[0]));
     c->r[2].sd[0] = next_id++;
 }
+
+/* 0x00114168: DECI2 open; not available. */
+void hle_deci2_open(R5900Ctx *c) { c->r[2].sd[0] = -1; }

@@ -206,6 +206,13 @@ def main():
                         n += 4
                     if n < e and is_prologue(word(n)) and n not in jt_targets:
                         starts.add(n)
+                elif (word(a) >> 16) == 0x1000:            # unconditional `b`: a function can end with it
+                    n = a + 8
+                    while n < e and word(n) == 0:
+                        n += 4
+                    if (n < e and is_prologue(word(n)) and n not in jt_targets
+                            and not crossed(n)):
+                        starts.add(n)
         for s, e in ranges:
             a = s
             while a < e - 4 and word(a) == 0:      # skip leading padding (entry is usually s+8)

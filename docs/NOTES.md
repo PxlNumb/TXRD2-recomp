@@ -133,3 +133,15 @@ Kernel additions: SIF syscalls 0x76–0x7A (SMFLAG reports IOP booted), Add/Remo
 Seen next: GS PMODE/SMODE2/DISPFB.. writes, DMA ch 9/10/… (0x1000A000, 0x10009000, 0x10003C00), syscall 0x7c,
 then **first VU0 macro instruction (cfc2 vi29)** — VU0 runtime is the next wall.
 Unknown RPC/IRX services needed: cdvd, (sound/pad/mc not yet reached).
+
+## Boot trace, round 3 (VU0, Logitech, sound)
+- `runtime/src/vu0.c`: VU0 macro mode (all arithmetic families, ACC ops, itof/ftoi, abs, clipw, div/sqrt/rsqrt,
+  opmula/opmsub, VI integer ops, cfc2/ctc2). IEEE round-to-nearest, flags per manual, unverified vs hardware.
+- Analyzer: a function can end with an unconditional `b`; prologue after it now starts a function (5811 funcs).
+- 0x114168 (DECI2 open) → returns -1; otherwise the game spins on the debugger link.
+- IOP services (runtime/src/iop_services.c): Logitech lgDev (id 0x046D046D, cmd 12 init → reply word[1] = 0x010B2400).
+- RPC ids still unhandled (zero reply): 0x80000592 (cd init), 0x80000593, 0x80000595, 0x80000003, 0x80000006,
+  0x80000400, 0x80001300, 0x00099900 (the game's own sound driver: cmds 256..271, 512).
+- Current stop: the game's sound library (0x31e430 / 0x31e710) polls SIF SREGs written by its IOP sound
+  module (needs its protocol reverse-engineered) → plan: HLE the sound API at game-function level first (silent),
+  real audio later. Trace syscalls with `EE_TRACE_SYSCALLS=1`.

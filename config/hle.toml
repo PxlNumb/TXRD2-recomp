@@ -30,3 +30,8 @@ name = "sif_sync_iop"
 [[hle]]
 vram = 0x0011cda0
 name = "sif_load_module"
+
+[[hle]]
+vram = 0x00114168
+name = "deci2_open"
+# sceDeci2Open-like: the debugger link (DECI2) is absent; report failure instead of spinning.

@@ -22,8 +22,3 @@ void ee_unimplemented(R5900Ctx *c, u32 w, u32 pc) {
     exit(99);
 }
 
-#define TODO(name, a) do { fprintf(stderr, "TODO %s %08x (VU0 macro)\n", name, (unsigned)(a)); exit(97); } while (0)
-void ee_cop2(R5900Ctx *c, u32 w) { (void)c; TODO("cop2", w); }
-u32 ee_cfc2(R5900Ctx *c, int r) { (void)c; TODO("cfc2", r); return 0; }
-void ee_ctc2(R5900Ctx *c, int r, u32 v) { (void)c; (void)v; TODO("ctc2", r); }
-int ee_cop2_cond(R5900Ctx *c) { (void)c; TODO("cop2_cond", 0); return 0; }
