@@ -43,6 +43,19 @@ int main(int argc, char **argv) {
     g_ram = calloc(1, EE_RAM_SIZE);
     g_spad = calloc(1, EE_SPAD_SIZE);
     u32 entry;
+    {   /* disc directory: --disc DIR, env TXRD2_DISC, else the ELF's own folder */
+        const char *d = getenv("TXRD2_DISC");
+        for (int i = 2; i + 1 < argc; i++) if (!strcmp(argv[i], "--disc")) d = argv[i + 1];
+        char dir[400];
+        if (!d) {
+            snprintf(dir, sizeof dir, "%s", argv[1]);
+            char *sl = strrchr(dir, '/'); char *bs = strrchr(dir, '\\');
+            if (bs && (!sl || bs > sl)) sl = bs;
+            if (sl) *sl = 0; else strcpy(dir, ".");
+            d = dir;
+        }
+        ee_cdvd_set_dir(d);
+    }
     if (!load_elf(argv[1], g_ram, &entry)) return 1;
     R5900Ctx *c = calloc(1, sizeof *c);
     c->ram = g_ram;

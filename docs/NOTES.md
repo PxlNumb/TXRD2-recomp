@@ -161,3 +161,14 @@ Unknown RPC/IRX services needed: cdvd, (sound/pad/mc not yet reached).
   looks up a slot (table pointer at 0x502dd0, stride 0x154) and calls slot+0x68 callback(slot, &slot[0x44], slot+0x64).
   Next: emulate that completion path (or HLE the sound library) so the loop proceeds; then CDVD RPCs.
 - Windows: CMakeLists.txt + build_windows.bat added (untested on MSVC here).  Time source has a QPC branch.
+
+## Round 5 (sound completion, CDVD)
+- Sound driver RPC (0x99900) now completes at once; if the caller armed the callback globals (0x4C5978/0x4C597C) it is
+  invoked as callback(0, recv, ctx) → the main loop proceeds, GS regs 0x12000070.. get written.
+- `cdvd.c`: libcdvd RPC servers (init 0x80000592, scmd 0x80000593, ncmd 0x80000595 [1=read, 14=sync],
+  search 0x80000597, diskready 0x8000059a) on top of a host directory (`--disc DIR`, env TXRD2_DISC; default = ELF folder).
+  Files get synthetic LSNs on first search.  Layout of the search packet is a guess; check with EE_TRACE_CD=1.
+- Worker 0x186740 sums TOC entry sizes (table at 0x40B070) and loops forever while the TOC is not loaded.
+- After that the game polls scmd #3 ~20k times then every thread blocks (virtual time jumps to 157k frames):
+  something it waits for is never signalled (candidate: CD status via scmd #3, or an IOP→EE SIF cmd).
+- Syscalls still unimplemented: 0x02 SetGsCrt, 0x71 GsPutIMR, 0x4a/0x4b.

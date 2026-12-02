@@ -14,6 +14,31 @@ static s32 lgdev(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsize)
     return 0;
 }
 
+/* The game's own sound driver (id 0x00099900).  Commands complete at once.  When the caller
+ * armed the completion callback (globals 0x4C5978 = function, 0x4C597C = context), call it the
+ * way the IOP's completion message would: callback(0, &result, context) with result[0] = 1.
+ * WORK IN PROGRESS: the real protocol (slot table at *0x502DD0) is only partly understood. */
+static s32 sound_drv(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsize) {
+    (void)send; (void)ssize;
+    for (u32 i = 0; i < rsize; i++) ee_wr8(c, recv + i, 0);
+    if (rsize >= 4) ee_wr32(c, recv, 1);
+    u32 cb = ee_rd32(c, 0x4C5978u), ctx = ee_rd32(c, 0x4C597Cu);
+    if (cb) {
+        ee_wr32(c, 0x4C5978u, 0);
+        ee_wr32(c, 0x4C597Cu, 0);
+        R5900Ctx saved = *c;
+        c->r[4].ud[0] = 0;
+        c->r[5].ud[0] = recv;
+        c->r[6].ud[0] = ctx;
+        ee_call(c, cb);
+        *c = saved;
+    }
+    (void)num;
+    return 0;
+}
+
 void ee_iop_services_init(void) {
+    ee_sif_register(0x00099900u, sound_drv);
     ee_sif_register(0x046D046Du, lgdev);
+    ee_cdvd_init();
 }
