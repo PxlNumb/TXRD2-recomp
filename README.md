@@ -26,3 +26,17 @@ python tools/toc.py /caminho/BUILD.TOC            # resumo
 ```
 
 Detalhes e descobertas em [`docs/NOTES.md`](docs/NOTES.md).
+
+## Compilar no Windows (experimental)
+
+Precisa de: Python 3, CMake e Visual Studio com "Desenvolvimento para desktop com C++".
+Abra o "x64 Native Tools Command Prompt for VS", entre na pasta do projeto e rode:
+
+```
+build_windows.bat "C:\caminho\para\SLUS_213.94"
+build\Release\txrd2.exe "C:\caminho\para\SLUS_213.94"
+```
+
+O primeiro comando gera o C a partir do **seu** ELF (`generated/`, nunca versionado) e compila (vários minutos).
+O programa ainda não abre janela nem desenha: imprime no console o que o jogo faz (use `set EE_STATS=1`
+para ver contadores de GPU/DMA e `set EE_TRACE_RPC=1` / `set EE_TRACE_SYSCALLS=1` para traços).

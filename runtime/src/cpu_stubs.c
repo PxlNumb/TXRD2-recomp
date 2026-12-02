@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include "r5900.h"
 
-static u32 cop0[32] = { [12] = 0x70010000u /* Status: CU0-2 on */, [15] = 0x00002E20u /* PRId */ };
+static u32 cop0[32] = { [12] = 0x70010001u /* Status: CU0-2 on */, [15] = 0x00002E20u /* PRId */ };
 
 u32 ee_cop0_read(R5900Ctx *c, int r) { (void)c; return cop0[r & 31]; }
 void ee_cop0_write(R5900Ctx *c, int r, u32 v) { (void)c; cop0[r & 31] = v; }

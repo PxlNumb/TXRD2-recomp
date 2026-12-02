@@ -6,9 +6,21 @@
  */
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
 #include <time.h>
+#endif
+#include "ee_gs.h"
+void ee_dma_print_stats(void);
 #include "ee_kernel.h"
 #include "r5900.h"
+
+int ee_dma_handles(u32 a);
+u32 ee_dma_read(R5900Ctx *c, u32 a);
+void ee_dma_write(R5900Ctx *c, u32 a, u32 v);
 
 #define INTC_STAT 0x1000F000u
 #define INTC_MASK 0x1000F010u
@@ -19,13 +31,57 @@ static u64 gs_csr;
 static u8 regs[0x10000];       /* 0x10000000..0x1000FFFF backing store   */
 static u8 gsreg[0x2000];       /* 0x12000000..0x12001FFF                  */
 static u8 seen[0x4000];        /* log-once bitmap (by 16-byte slot)       */
-static u64 frames_done;
+static u64 frames_done, last_stat;
 static int in_raise;
 
+static u64 g_skew_ns;      /* virtual time jumped forward while every thread was idle */
 static u64 now_ns(void) {
+#ifdef _WIN32
+    static LARGE_INTEGER freq;
+    LARGE_INTEGER n;
+    if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&n);
+    return (u64)((double)n.QuadPart * 1e9 / (double)freq.QuadPart) + g_skew_ns;
+#else
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
-    return (u64)t.tv_sec * 1000000000ull + (u64)t.tv_nsec;
+    return (u64)t.tv_sec * 1000000000ull + (u64)t.tv_nsec + g_skew_ns;
+#endif
+}
+
+/* EE timers T0..T3 at 0x10000000 + 0x800*n: COUNT +0, MODE +0x10, COMP +0x20.
+ * MODE: CLKS b0-1 (0=bus 147.456MHz, 1=/16, 2=/256, 3=HBLANK), ZRET b6? no: ZRET b6 is
+ * "zero return" = bit 6, CUE b7, CMPE b8, OVFE b9, EQUF b10, OVFF b11. */
+typedef struct { u32 count, mode, comp; u64 last_ns; } Timer;
+static Timer tm[4];
+
+static u32 timer_div(const Timer *t) { static const u32 d[4] = { 1, 16, 256, 1 }; return d[t->mode & 3]; }
+
+static void timers_update(R5900Ctx *c, int raise) {
+    u64 now = now_ns();
+    for (int i = 0; i < 4; i++) {
+        Timer *t = &tm[i];
+        if (!(t->mode & 0x80)) { t->last_ns = now; continue; }                /* CUE: counting? */
+        u64 ticks = (now - t->last_ns) * 147456ull / 1000000ull / timer_div(t);
+        if (!ticks) continue;
+        t->last_ns += ticks * timer_div(t) * 1000000ull / 147456ull;
+        u32 old = t->count & 0xFFFF;
+        u64 nw = old + ticks;
+        if (t->comp != 0 || 1) {
+            u64 dist = t->comp >= old ? (u64)(t->comp - old) : (u64)(t->comp + 0x10000u - old);
+            if (dist == 0) dist = 0x10000;
+            if (ticks >= dist) {                          /* reached COMP */
+                t->mode |= 0x400;                         /* EQUF */
+                if (t->mode & 0x40) nw = (ticks - dist) % (t->comp + 1u);   /* ZRET: restart at 0 */
+                if ((t->mode & 0x100) && raise) {
+                    intc_stat |= 1u << (9 + i);
+                    if (intc_mask & (1u << (9 + i))) ee_kernel_raise_intc(c, 9 + i);
+                }
+            }
+        }
+        if (nw > 0xFFFF && !(t->mode & 0x40)) t->mode |= 0x800;                 /* OVFF */
+        t->count = (u32)(nw & 0xFFFF);
+    }
 }
 
 static void log_once(const char *what, u32 a, u64 v) {
@@ -38,6 +94,9 @@ static void log_once(const char *what, u32 a, u64 v) {
 /* Advance the virtual display: one VBLANK-start per frame. */
 static void tick(R5900Ctx *c) {
     static u64 t0;
+    static int busy;
+    if (busy) return;
+    busy = 1;
     if (!t0) t0 = now_ns();
     u64 f = (now_ns() - t0) * 5994ull / 100ull / 1000000000ull;   /* frames elapsed */
     while (frames_done < f) {
@@ -47,19 +106,67 @@ static void tick(R5900Ctx *c) {
         gs_csr |= 1ull << 3;                       /* VSINT */
         if (!in_raise) {
             in_raise = 1;
-            ee_kernel_raise_intc(c, 2);
+            if (intc_mask & (1u << 2)) ee_kernel_raise_intc(c, 2);
             in_raise = 0;
         }
     }
+    timers_update(c, 1);
+    static int stats = -1;
+    if (stats < 0) stats = getenv("EE_STATS") != 0;
+    if (stats && frames_done && frames_done % 300 == 0 && frames_done != last_stat) {
+        last_stat = frames_done;
+        fprintf(stderr, "[%llu frames] ", (unsigned long long)frames_done);
+        gs_print_stats();
+        ee_dma_print_stats();
+    }
+    busy = 0;
+}
+
+void ee_hw_poll(R5900Ctx *c) { tick(c); }
+
+void ee_hw_intc_enable(int cause, int on) {
+    if (on) intc_mask |= 1u << cause; else intc_mask &= ~(1u << cause);
+}
+
+/* Every guest thread is blocked: jump virtual time to the next device event.
+ * Returns 0 when nothing can ever wake anybody (caller reports a deadlock). */
+int ee_hw_idle(R5900Ctx *c) {
+    static unsigned spins;
+    if (++spins > 200000) return 0;
+    u64 now = now_ns(), best = ~0ull;
+    u64 t0 = 1000000000ull * 100 / 5994;                     /* one frame in ns */
+    u64 next_frame = ((now / t0) + 1) * t0;
+    best = next_frame - now;
+    for (int i = 0; i < 4; i++) {
+        Timer *t = &tm[i];
+        if (!(t->mode & 0x80) || !(t->mode & 0x100)) continue;
+        u32 old = t->count & 0xFFFF;
+        u64 dist = t->comp >= old ? (u64)(t->comp - old) : (u64)(t->comp + 0x10000u - old);
+        if (!dist) dist = 0x10000;
+        u64 ns = dist * timer_div(t) * 1000000ull / 147456ull + 1;
+        if (ns < best) best = ns;
+    }
+    g_skew_ns += best;
+    tick(c);
+    return 1;
 }
 
 u32 ee_hw_read(R5900Ctx *c, u32 a, int size) {
     a &= 0x1FFFFFFFu;
     tick(c);
+    if (ee_dma_handles(a)) return ee_dma_read(c, a);
     if (a == INTC_STAT) return intc_stat;
     if (a == INTC_MASK) return intc_mask;
     if (a == GS_CSR) return (u32)gs_csr;
     if (a == GS_CSR + 4) return (u32)(gs_csr >> 32);
+    if (a < 0x10002000u && a >= 0x10000000u) {
+        int n = (a >> 11) & 3;
+        switch (a & 0x7FF) {
+        case 0x00: timers_update(c, 0); return tm[n].count & 0xFFFF;
+        case 0x10: return tm[n].mode;
+        case 0x20: return tm[n].comp;
+        }
+    }
     if (a >= 0x10000000u && a < 0x10010000u) {
         log_once("read ", a, 0);
         u32 v = 0; memcpy(&v, regs + (a - 0x10000000u), size > 4 ? 4 : size); return v;
@@ -73,8 +180,18 @@ u32 ee_hw_read(R5900Ctx *c, u32 a, int size) {
 }
 
 void ee_hw_write(R5900Ctx *c, u32 a, u64 v, int size) {
-    (void)c;
     a &= 0x1FFFFFFFu;
+    if (a >= 0x10000000u && a < 0x10002000u) {
+        int n = (a >> 11) & 3;
+        timers_update(c, 0);
+        switch (a & 0x7FF) {
+        case 0x00: tm[n].count = (u32)v & 0xFFFF; tm[n].last_ns = now_ns(); return;
+        case 0x10: tm[n].mode = (tm[n].mode & ~0xFFFu & 0xFFFu) | ((u32)v & 0x3FF) | (tm[n].mode & ~(u32)v & 0xC00u);
+                   tm[n].last_ns = now_ns(); return;                /* EQUF/OVFF: write 1 clears */
+        case 0x20: tm[n].comp = (u32)v & 0xFFFF; return;
+        }
+    }
+    if (ee_dma_handles(a)) { ee_dma_write(c, a, (u32)v); return; }
     if (a == INTC_STAT) { intc_stat &= ~(u32)v; return; }                 /* write 1 = clear */
     if (a == INTC_MASK) { intc_mask ^= (u32)v; return; }                  /* write 1 = toggle */
     if (a == GS_CSR) { gs_csr &= ~(v & 0x1F); if (v & 0x100) gs_csr = 0; return; }   /* clear-on-write bits */

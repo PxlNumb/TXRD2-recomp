@@ -145,3 +145,19 @@ Unknown RPC/IRX services needed: cdvd, (sound/pad/mc not yet reached).
 - Current stop: the game's sound library (0x31e430 / 0x31e710) polls SIF SREGs written by its IOP sound
   module (needs its protocol reverse-engineered) → plan: HLE the sound API at game-function level first (silent),
   real audio later. Trace syscalls with `EE_TRACE_SYSCALLS=1`.
+
+## Boot trace, round 4 (threads, timers, DMA/GIF, main loop reached)
+- cop0 Status starts with IE=1 (the SDK's InIntrContext = !IE; with IE=0 every StartThread failed).
+- ReferThreadStatus reports PS2 THS_* codes (DORMANT=0x10 ...), the SDK checks it.
+- Hardware: timers T0-T3 (count/compare, EQUF, INTC 9-12), INTC mask via EnableIntc, virtual time jumps to the next
+  event when every guest thread is blocked (ee_hw_idle).  DMA controller (dma.c): GIF/VIF1 chain+normal, SPR copy,
+  SIF/IPU complete instantly, D_STAT.  GIF parser (gif.c) → gs_write_reg (gs.c, counters only; no renderer yet).
+- Analyzer: addresses built with lui+addiu that land on a function boundary seed functions (5862 total).
+- SIF cmd 0x80000001 (sound driver handshake) is answered by setting SREG 31.
+- **Current state**: the game reaches its main loop (func 0x1ac1f0 → 0x1abc10, a streaming/command state machine) and
+  spins issuing sound-driver RPC (id 0x00099900) command #260 (≈860k calls / 5 s) because the IOP side never
+  completes it.  Protocol facts: the game's sound lib sends via 0x31f940 (cmd id = 256+n, args copied to 0x502e40,
+  reply buffer 0x502e80); completions come back as SIF user-cmd handler 0x31e930(code 0x400..0x405, packet) which
+  looks up a slot (table pointer at 0x502dd0, stride 0x154) and calls slot+0x68 callback(slot, &slot[0x44], slot+0x64).
+  Next: emulate that completion path (or HLE the sound library) so the loop proceeds; then CDVD RPCs.
+- Windows: CMakeLists.txt + build_windows.bat added (untested on MSVC here).  Time source has a QPC branch.

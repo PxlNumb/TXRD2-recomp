@@ -284,6 +284,34 @@ def main():
     starts = build(seeds | ptr_seed)
     startset = set(starts)
 
+    # addresses materialised in code (lui + addiu/ori, often stored as callbacks): when the
+    # address is exactly where a function can start (after jr ra / unconditional b + slot,
+    # not crossed by a branch) it is a function start, also for leaf functions
+    # without a stack frame prologue.
+    lui_seed = set()
+    scan = [a for (rs, re_) in ranges for a in range(rs, re_ - 20, 4)]
+    for a in scan:
+        w = word(a)
+        if (w >> 26) != 0x0F:
+            continue
+        rt = (w >> 16) & 31
+        hi = (w & 0xFFFF) << 16
+        for k in range(1, 17):
+            w2 = word(a + 4 * k)
+            op2 = w2 >> 26
+            if op2 in (0x09, 0x0D) and ((w2 >> 21) & 31) == rt and ((w2 >> 16) & 31) == rt:
+                lo = w2 & 0xFFFF
+                v = (hi + (lo - 0x10000 if op2 == 0x09 and lo & 0x8000 else lo)) & 0xFFFFFFFF
+                if (v & 3) == 0 and in_code(v) and v not in startset and v not in jt_targets \
+                        and after_return(v) and not crossed(v):
+                    lui_seed.add(v)
+                break
+            if ((w2 >> 16) & 31) == rt and op2 not in (0x2B, 0x2F, 0x3F, 0x23):   # rt overwritten
+                break
+    starts = build(seeds | ptr_seed | lui_seed)
+    startset = set(starts)
+    seeds_lui = lui_seed
+
     # branch/jump targets that leave their own function are tail calls into another
     # function: make them starts when control cannot fall into them (iterate: new
     # starts can expose more cross-function references)
@@ -299,7 +327,7 @@ def main():
         if not extra:
             break
         xseeds |= extra
-        starts = build(seeds | ptr_seed | xseeds)
+        starts = build(seeds | ptr_seed | seeds_lui | xseeds)
         startset = set(starts)
 
     # ---------------------------------------------------------- function sizes

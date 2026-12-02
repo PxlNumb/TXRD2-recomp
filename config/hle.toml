@@ -35,3 +35,7 @@ name = "sif_load_module"
 vram = 0x00114168
 name = "deci2_open"
 # sceDeci2Open-like: the debugger link (DECI2) is absent; report failure instead of spinning.
+
+[[hle]]
+vram = 0x00116db0
+name = "sif_send_cmd"

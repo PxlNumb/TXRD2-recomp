@@ -21,6 +21,11 @@ void ee_kernel_deadlock(void);
  * `cause` (0 = GS, 2 = VBLANK start, 3 = VBLANK end, ...) and set the VSync flags. */
 void ee_kernel_raise_intc(R5900Ctx *c, int cause);
 
+/* Provided by the hardware layer (hw.c). */
+void ee_hw_poll(R5900Ctx *c);                  /* advance devices (vblank, timers) */
+int ee_hw_idle(R5900Ctx *c);                   /* all threads blocked: jump to next event; 0 = nothing to wait for */
+void ee_hw_intc_enable(int cause, int on);     /* INTC_MASK bit */
+
 /* Introspection for tests. */
 int ee_kernel_current_thread_id(void);
 u32 ee_kernel_heap_end(void);

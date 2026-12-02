@@ -8,6 +8,7 @@
  * +0x18 cbuff, +0x1c end_function, +0x20 end_param, +0x24 server (non-zero once bound).
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "r5900.h"
 #include "ee_sif.h"
@@ -42,10 +43,21 @@ void hle_sif_call_rpc(R5900Ctx *c) {
     u32 id = ee_rd32(c, cd + 0x04);
     SifRpcHandler h = find(id);
     s32 rc = 0;
+    static int count_calls = -1;
+    if (count_calls < 0) count_calls = getenv("EE_TRACE_RPC") != 0;
+    if (count_calls) fprintf(stderr, "rpc %08x #%u send=%08x ssize=%u recv=%08x rsize=%u\n", id, num, send, ssize, recv, rsize);
     if (h) {
         rc = h(c, num, send, ssize, recv, rsize);
     } else {
-        fprintf(stderr, "sif: call id=%08x num=%u ssize=%u rsize=%u (no handler, recv zeroed)\n", id, num, ssize, rsize);
+        static u64 seen[64];
+        static int nseen;
+        u64 key = ((u64)id << 32) | num;
+        int known = 0;
+        for (int i = 0; i < nseen; i++) if (seen[i] == key) known = 1;
+        if (!known && nseen < 64) {
+            seen[nseen++] = key;
+            fprintf(stderr, "sif: call id=%08x num=%u ssize=%u rsize=%u (no handler, recv zeroed)\n", id, num, ssize, rsize);
+        }
         for (u32 i = 0; i < rsize; i++) ee_wr8(c, recv + i, 0);
     }
     if (endf) {                                     /* completion callback, run on the caller */

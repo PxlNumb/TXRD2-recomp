@@ -201,7 +201,10 @@ static void switch_to(int next) {
  * higher-priority thread is ready (or it is no longer runnable). */
 static void reschedule(void) {
     int best = pick_best();
-    if (!best) ee_kernel_deadlock();
+    while (!best) {                                  /* nobody can run: let devices make progress */
+        if (!ee_hw_idle(th[cur].ctx)) ee_kernel_deadlock();
+        best = pick_best();
+    }
     if (th[cur].state == T_RUNNING && !th[cur].suspended && th[best].prio >= th[cur].prio) return;
     switch_to(best);
 }
@@ -292,9 +295,10 @@ void ee_syscall(R5900Ctx *c) {
     u32 a0 = c->r[4].uw[0], a1 = c->r[5].uw[0], a2 = c->r[6].uw[0], a3 = c->r[7].uw[0], a4 = c->r[8].uw[0];
     s32 ret = 0;
     int self = thread_of(c);
+    ee_hw_poll(c);
     static int trace = -1, traced;
     if (trace < 0) trace = getenv("EE_TRACE_SYSCALLS") != 0;
-    if (trace && traced++ < 300)
+    if (trace && traced++ < 200000)
         fprintf(stderr, "syscall %s%02x a0=%08x a1=%08x a2=%08x a3=%08x ra=%08x\n", from_int ? "i" : "", call, a0, a1, a2, a3,
                 c->r[31].uw[0]);
 
@@ -408,13 +412,21 @@ void ee_syscall(R5900Ctx *c) {
         int id = a0 ? (int)a0 : self;
         if (!TID_OK(id)) { ret = KE_UNKNOWN_THID; break; }
         if (a1) {
-            ee_wr32(c, a1 + 0x00, (u32)th[id].state);
+            static const int kst[] = { 0, 16, 2, 1, 4, 4 };       /* PS2 THS_*: DORMANT 0x10, READY 2, RUN 1, WAIT 4 */
+            int st = kst[th[id].state];
+            if (th[id].suspended) st = st == 4 ? 12 : 8;
+            ee_wr32(c, a1 + 0x00, (u32)st);
             ee_wr32(c, a1 + 0x04, th[id].entry);
             ee_wr32(c, a1 + 0x08, th[id].stack);
             ee_wr32(c, a1 + 0x0C, (u32)th[id].stack_size);
             ee_wr32(c, a1 + 0x10, th[id].gp);
             ee_wr32(c, a1 + 0x14, (u32)th[id].init_prio);
             ee_wr32(c, a1 + 0x18, (u32)th[id].prio);
+            ee_wr32(c, a1 + 0x1C, th[id].attr);
+            ee_wr32(c, a1 + 0x20, th[id].option);
+            ee_wr32(c, a1 + 0x24, th[id].state == T_WAIT_SEMA ? 3u : th[id].state == T_SLEEP ? 1u : 0u);
+            ee_wr32(c, a1 + 0x28, th[id].state == T_WAIT_SEMA ? (u32)th[id].wait_sema : 0u);
+            ee_wr32(c, a1 + 0x2C, (u32)th[id].wakeup_count);
         }
         break;
     }
@@ -467,6 +479,7 @@ void ee_syscall(R5900Ctx *c) {
             if (!sem[i].used) { id = i; break; }
         if (!id) { ret = KE_ERROR; break; }
         sem[id].used = 1;
+        if (trace > 0) fprintf(stderr, "  CreateSema -> %d params %d %d %d %d\n", id, (int)ee_rd32(c, a0), (int)ee_rd32(c, a0 + 4), (int)ee_rd32(c, a0 + 8), (int)ee_rd32(c, a0 + 12));
         sem[id].max_count = (int)ee_rd32(c, a0 + 0x04);
         sem[id].init_count = (int)ee_rd32(c, a0 + 0x08);
         sem[id].count = sem[id].init_count;
@@ -549,8 +562,12 @@ void ee_syscall(R5900Ctx *c) {
     case 0x11: /* RemoveIntcHandler(cause, id) */
         if (a1 < MAX_INTC) intc[a1].used = 0;
         break;
-    case 0x14: case 0x15: case 0x16: case 0x17: /* Enable/DisableIntc/Dmac */
-        ret = 0;
+    case 0x14: case 0x15: /* EnableIntc / DisableIntc */
+        ee_hw_intc_enable((int)a0, call == 0x14);
+        ret = 1;
+        break;
+    case 0x16: case 0x17: /* Enable/DisableDmac */
+        ret = 1;
         break;
     case 0x12: { /* AddDmacHandler(channel, handler, next, arg): stored beside INTC handlers */
         int id = 0;

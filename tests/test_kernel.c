@@ -14,6 +14,10 @@ void ee_hw_write(R5900Ctx *c, u32 a, u64 v, int s) { (void)c; (void)a; (void)v; 
 void ee_break(R5900Ctx *c, u32 pc) { (void)c; (void)pc; exit(98); }
 void ee_unimplemented(R5900Ctx *c, u32 w, u32 pc) { (void)c; fprintf(stderr, "unimpl %x %x\n", w, pc); exit(99); }
 
+void ee_hw_poll(R5900Ctx *c) { (void)c; }
+int ee_hw_idle(R5900Ctx *c) { (void)c; return 0; }
+void ee_hw_intc_enable(int cause, int on) { (void)cause; (void)on; }
+
 static s32 sc(R5900Ctx *c, int n, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4) {
     c->r[3].sd[0] = n; c->r[4].ud[0] = a0; c->r[5].ud[0] = a1;
     c->r[6].ud[0] = a2; c->r[7].ud[0] = a3; c->r[8].ud[0] = a4;

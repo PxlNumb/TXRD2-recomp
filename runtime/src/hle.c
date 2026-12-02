@@ -27,3 +27,13 @@ void hle_sif_load_module(R5900Ctx *c) {
 
 /* 0x00114168: DECI2 open; not available. */
 void hle_deci2_open(R5900Ctx *c) { c->r[2].sd[0] = -1; }
+
+/* 0x00116db0 sceSifSendCmd(cmd, mode, packet, psize, src, dest, size): the IOP is simulated.
+ * User command 0x80000001 is the game's own sound driver handshake: the IOP module answers by
+ * setting SIF SREG 31 (EE copy of the register table at 0x3E6740). */
+void hle_sif_send_cmd(R5900Ctx *c) {
+    u32 cmd = c->r[4].uw[0];
+    if (cmd == 0x80000001u) ee_wr32(c, 0x3E6740u + 31 * 4, 1);
+    else fprintf(stderr, "sif: SendCmd %08x (ignored)\n", cmd);
+    c->r[2].sd[0] = 1;
+}
