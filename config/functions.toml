@@ -79,7 +79,7 @@ src = "prologue"
 [[function]]
 vram = 0x001007A0
 size = 0x3C
-src = "prologue"
+src = "call"
 
 [[function]]
 vram = 0x001007E0
@@ -304,7 +304,7 @@ src = "call"
 [[function]]
 vram = 0x00102C50
 size = 0x2B0
-src = "prologue"
+src = "call"
 
 [[function]]
 vram = 0x00102F00
@@ -329,7 +329,7 @@ src = "prologue"
 [[function]]
 vram = 0x001031A0
 size = 0x2B0
-src = "prologue"
+src = "call"
 
 [[function]]
 vram = 0x00103450
@@ -7623,8 +7623,13 @@ src = "call"
 
 [[function]]
 vram = 0x0015ED20
-size = 0x5B8
+size = 0xC0
 src = "call"
+
+[[function]]
+vram = 0x0015EDE0
+size = 0x4F8
+src = "prologue"
 
 [[function]]
 vram = 0x0015F2E0
@@ -28900,4 +28905,119 @@ src = "prologue"
 vram = 0x00389130
 size = 0xC4
 src = "prologue"
+
+[[function]]
+vram = 0x003E0C00
+size = 0xEC
+src = "prologue"
+
+[[function]]
+vram = 0x003E0CF0
+size = 0x28
+src = "ptr"
+
+[[function]]
+vram = 0x003E0D20
+size = 0x78
+src = "prologue"
+
+[[function]]
+vram = 0x003E0DA0
+size = 0x138
+src = "ptr"
+
+[[function]]
+vram = 0x003E0EE0
+size = 0x64
+src = "prologue"
+
+[[function]]
+vram = 0x003E0F50
+size = 0x20
+src = "ptr"
+
+[[function]]
+vram = 0x003E0F70
+size = 0x8C
+src = "ptr"
+
+[[function]]
+vram = 0x003E1000
+size = 0x50
+src = "prologue"
+
+[[function]]
+vram = 0x003E1050
+size = 0x7C
+src = "prologue"
+
+[[function]]
+vram = 0x003E10D0
+size = 0x64
+src = "prologue"
+
+[[function]]
+vram = 0x003E1140
+size = 0x50
+src = "prologue"
+
+[[function]]
+vram = 0x003E1190
+size = 0x1B4
+src = "ptr"
+
+[[function]]
+vram = 0x003E1350
+size = 0xC
+src = "ptr"
+
+[[function]]
+vram = 0x003E1360
+size = 0x1C
+src = "ptr"
+
+[[function]]
+vram = 0x003E1380
+size = 0x344
+src = "ptr"
+
+[[function]]
+vram = 0x003E16D0
+size = 0x3C
+src = "prologue"
+
+[[function]]
+vram = 0x003E1710
+size = 0x50
+src = "prologue"
+
+[[function]]
+vram = 0x003E1760
+size = 0x64
+src = "prologue"
+
+[[function]]
+vram = 0x003E17D0
+size = 0x64
+src = "prologue"
+
+[[function]]
+vram = 0x003E1840
+size = 0x50
+src = "prologue"
+
+[[function]]
+vram = 0x003E1890
+size = 0x48
+src = "prologue"
+
+[[function]]
+vram = 0x003E18E0
+size = 0x64
+src = "prologue"
+
+[[function]]
+vram = 0x003E1950
+size = 0x168
+src = "ptr"
 

@@ -110,3 +110,14 @@ Em aberto:
 3. Runtime mínimo: memória do EE (32 MB, mesmos endereços), registradores 128-bit, syscalls do kernel.
 4. Camada de disco: ler `BUILD.DAT` por setor/índice e descomprimir UCL (decodificador em Python pronto; falta a versão em C para o runtime).
 5. Backend do GS (Vulkan/D3D12/OpenGL), VU1, áudio (XVI), vídeo (PSS).
+
+## Boot trace (kernel HLE v0) — `runtime/host/main.c`
+
+Host driver loads the ELF, `ee_kernel_init`, calls the entry. Findings so far:
+- crt0 → libkernel init `0x11df18`. `0x11de08` scans kernel memory with syscall 0x83 (a0=0x80000000,
+  a1=0x80080000) looking for kernel structures; stubbed (`hle_kernel_probe`, config/hle.toml).
+- Syscalls seen and still unimplemented: 0x74, 0x5a, 0x5b, 0x4a, 0x4b, 0x78, 0x12, 0x7a, 0x83.
+- Hardware touched: 0x10001010/0x10001810 (timer), 0x1000e010 (D_STAT), 0x1000c000 (SIF0 DMA).
+- C++ static constructors (23 stubs, 0x3E0C00–0x3E1AB8, table at 0x3E1AC0) sit after the data; added as
+  `EXTRA_RANGES` in tools/analyze.py (5804 functions now). `main()` (0x131dd0) is reached and ctors run.
+- Next wall: SIF/RPC init (waits for the IOP) — needs SIF HLE.

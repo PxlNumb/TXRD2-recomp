@@ -1,0 +1,7 @@
+# Functions replaced by hand-written runtime code (hle_<name>(R5900Ctx*) in runtime/src/hle.c).
+
+[[hle]]
+vram = 0x0011de08
+name = "kernel_probe"
+# libkernel init: scans EE kernel memory (0x80000000..0x80080000) with syscall 0x83 to
+# locate kernel structures. There is no real kernel here, so it does nothing.

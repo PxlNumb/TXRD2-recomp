@@ -378,6 +378,20 @@ def main():
         print("  " + p.stdout.strip().splitlines()[-1])
         if p.returncode:
             fails.append("mmi tests")
+    print("Kernel tests:")
+    kexe = os.path.join(tmp, "test_kernel")
+    r = subprocess.run([cc(), "-O1", "-Wall", "-I", os.path.join(ROOT, "runtime", "include"),
+                        os.path.join(HERE, "test_kernel.c"), os.path.join(ROOT, "runtime", "src", "kernel.c"),
+                        os.path.join(ROOT, "runtime", "src", "dispatch.c"), "-o", kexe],
+                       capture_output=True, text=True)
+    if r.returncode:
+        print(r.stderr)
+        fails.append("kernel build")
+    else:
+        p = subprocess.run([kexe], capture_output=True, text=True, timeout=60)
+        print("  " + p.stdout.strip().splitlines()[-1])
+        if p.returncode:
+            fails.append("kernel tests")
     print("stats:", dict(gen.stats["unimpl"]) or "no unimplemented mnemonics")
     if fails:
         sys.exit("%d check(s) failed" % len(fails))

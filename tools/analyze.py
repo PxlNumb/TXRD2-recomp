@@ -25,6 +25,7 @@ from r5900 import decode
 JR_RA = 0x03E00008
 WIN = 128          # words per window when classifying code vs data
 MIN_RANGE = 0x10000
+EXTRA_RANGES = [(0x3E0C00, 0x3E1AB8)]  # C++ static constructors, see main()
 
 
 def sx16(x):
@@ -85,6 +86,11 @@ def main():
         return W[(a - base) >> 2]
 
     ranges = find_code_ranges(img, W)
+    # Static-constructor stubs live after the data, outside the main code block; the
+    # table that points to them (0x3e1ac0..0x3e1b1c, walked by crt0's __do_global_ctors
+    # at 0x100fd0) was found by hand.  Range ends right after the last `jr ra` + slot.
+    ranges += EXTRA_RANGES
+    ranges.sort()
 
     def code_range(a):
         for s, e in ranges:
