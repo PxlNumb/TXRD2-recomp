@@ -119,6 +119,7 @@ typedef struct {
     u32 entry, stack, stack_size, gp, arg, attr, option;
     int wakeup_count;
     int wait_sema;
+    u32 wait_ra;             /* guest return address of the blocking call (diagnostics) */
     int suspended;
     u64 seq;                 /* FIFO order among equal priorities */
     R5900Ctx *ctx;
@@ -299,6 +300,14 @@ static int thread_of(R5900Ctx *c) {
 int g_ee_budget = 4096;
 static struct { u32 fn; u32 n; } g_prof[512];
 void ee_profile_dump(void) {
+    static const char *nm[] = { "free", "dormant", "ready", "running", "wait-sema", "sleep" };
+    for (int i = 1; i < MAX_THREADS; i++) {
+        if (th[i].state == T_FREE) continue;
+        fprintf(stderr, "  thread %d: %s entry=%08x prio=%d", i, nm[th[i].state], th[i].entry, th[i].prio);
+        if (th[i].state == T_WAIT_SEMA) fprintf(stderr, " sema=%d(count %d)", th[i].wait_sema, sem[th[i].wait_sema].count);
+        if (th[i].state == T_WAIT_SEMA || th[i].state == T_SLEEP) fprintf(stderr, " blocked-at-ra=%08x", th[i].wait_ra);
+        fprintf(stderr, "\n");
+    }
     int idx[8] = {0}, cnt = 0;
     for (int k = 0; k < 8; k++) {
         int b = -1;
@@ -472,6 +481,7 @@ void ee_syscall(R5900Ctx *c) {
         if (th[self].wakeup_count > 0) {
             th[self].wakeup_count--;
         } else {
+            th[self].wait_ra = c->r[31].uw[0];
             th[self].state = T_SLEEP;
             reschedule();
         }
@@ -557,6 +567,7 @@ void ee_syscall(R5900Ctx *c) {
         } else {
             th[self].state = T_WAIT_SEMA;
             th[self].wait_sema = id;
+            th[self].wait_ra = c->r[31].uw[0];
             th[self].seq = ++g_seq;
             reschedule();
         }
