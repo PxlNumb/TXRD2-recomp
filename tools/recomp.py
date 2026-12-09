@@ -381,7 +381,7 @@ class Gen:
         def transfer(target, frm=None):
             if start <= target < end:
                 if frm is not None and target <= frm:
-                    return "EE_TICK(c); goto L_%08x;" % target      # backward edge: preemption point
+                    return "EE_TICK(c, 0x%08xu); goto L_%08x;" % (start, target)      # backward edge: preemption point
                 return "goto L_%08x;" % target
             if target in self.funcs:
                 return "func_%08x(c); return;" % target

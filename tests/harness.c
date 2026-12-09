@@ -17,7 +17,7 @@ void ee_hw_write(R5900Ctx *c, u32 a, u64 v, int s) { (void)c; (void)v; (void)s; 
 void ee_syscall(R5900Ctx *c) { die("syscall", c->r[3].uw[0], 0); }
 void ee_break(R5900Ctx *c, u32 pc) { (void)c; die("break", pc, 0); }
 int g_ee_budget = 1 << 30;
-void ee_preempt(R5900Ctx *c) { (void)c; g_ee_budget = 1 << 30; }
+void ee_preempt(R5900Ctx *c, u32 fn) { (void)c; (void)fn; g_ee_budget = 1 << 30; }
 void ee_unimplemented(R5900Ctx *c, u32 w, u32 pc) { (void)c; die("unimplemented", w, pc); }
 u32 ee_cop0_read(R5900Ctx *c, int r) { (void)c; die("cop0_read", r, 0); return 0; }
 void ee_cop0_write(R5900Ctx *c, int r, u32 v) { (void)c; die("cop0_write", r, v); }

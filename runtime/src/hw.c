@@ -113,11 +113,12 @@ static void tick(R5900Ctx *c) {
     timers_update(c, 1);
     static int stats = -1;
     if (stats < 0) stats = getenv("EE_STATS") != 0;
-    if (stats && frames_done && frames_done % 300 == 0 && frames_done != last_stat) {
+    if (stats && frames_done && frames_done % 600 == 0 && frames_done != last_stat) {
         last_stat = frames_done;
         fprintf(stderr, "[%llu frames] ", (unsigned long long)frames_done);
         gs_print_stats();
         ee_dma_print_stats();
+        ee_profile_dump();
     }
     busy = 0;
 }

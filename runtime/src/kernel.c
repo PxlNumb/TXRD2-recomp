@@ -297,8 +297,27 @@ static int thread_of(R5900Ctx *c) {
 }
 
 int g_ee_budget = 4096;
-void ee_preempt(R5900Ctx *c) {
+static struct { u32 fn; u32 n; } g_prof[512];
+void ee_profile_dump(void) {
+    int idx[8] = {0}, cnt = 0;
+    for (int k = 0; k < 8; k++) {
+        int b = -1;
+        for (int i = 0; i < 512; i++) {
+            int used = 0;
+            for (int j = 0; j < cnt; j++) if (idx[j] == i) used = 1;
+            if (!used && g_prof[i].n && (b < 0 || g_prof[i].n > g_prof[b].n)) b = i;
+        }
+        if (b < 0) break;
+        idx[cnt++] = b;
+        fprintf(stderr, "  hot loop in func_%08x: %u samples\n", g_prof[b].fn, g_prof[b].n);
+    }
+    memset(g_prof, 0, sizeof g_prof);
+}
+
+void ee_preempt(R5900Ctx *c, u32 fn) {
     g_ee_budget = 4096;
+    for (u32 h = (fn >> 2) & 511, k = 0; k < 512; k++, h = (h + 1) & 511)
+        if (g_prof[h].fn == fn || !g_prof[h].n) { g_prof[h].fn = fn; g_prof[h].n++; break; }
     {   static int w = -1, n; if (w < 0) w = getenv("EE_WATCH") != 0;
         if (w && (++n % 50) == 0) { u32 t = ee_rd32(c, 0x3fb070u);
             fprintf(stderr, "watch: [3fb070]=%08x [3fb060]=%08x first=%08x %08x %08x %08x\n", t, ee_rd32(c, 0x3fb060u),
