@@ -141,18 +141,18 @@ def main():
                 if (x >> 26) == 11:  # sltiu
                     bound = x & 0xFFFF
                     break
-            cands = []
+            cands = []          # nearest lui first; for each lui the addiu/ori form before the bare form
             for a in range(j - 4, lo - 4, -4):
                 x = word(a)
                 if (x >> 26) == 15:  # lui rd, hi
                     rd, hi = (x >> 16) & 31, x & 0xFFFF
-                    cands.append((hi << 16) + off)  # lui only
                     for b in range(a + 4, j, 4):
                         y = word(b)
                         if (y >> 26) in (9, 13) and ((y >> 21) & 31) == rd:  # addiu/ori rd'
                             lo16 = sx16(y & 0xFFFF) if (y >> 26) == 9 else (y & 0xFFFF)
-                            cands.insert(0, (hi << 16) + lo16 + off)
-            done = False
+                            cands.append((hi << 16) + lo16 + off)
+                    cands.append((hi << 16) + off)  # lui only
+            found = []
             for addr in cands:
                 if not (base <= addr < fend) or addr & 3:
                     continue
@@ -164,10 +164,14 @@ def main():
                     if not in_code(t) or not (cr[0] <= t < cr[1]) or abs(t - pc) > 0x40000:
                         break
                     tg.append(t)
-                if len(tg) >= 2 and (bound is None or len(tg) == bound or len(tg) >= 2):
-                    jumptables.append((addr, tg, pc))
-                    done = True
-                    break
+                if len(tg) >= 2:
+                    found.append((addr, tg))
+            done = False
+            if found:
+                exact = [f for f in found if bound is not None and len(f[1]) == bound]
+                addr, tg = (exact or found)[0]
+                jumptables.append((addr, tg, pc))
+                done = True
             if done:
                 continue
     jt_targets = {t for _a, tg, _p in jumptables for t in tg}

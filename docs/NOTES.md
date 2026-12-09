@@ -186,3 +186,10 @@ Unknown RPC/IRX services needed: cdvd, (sound/pad/mc not yet reached).
   `\MOV\*.PSS` files and starts streaming BUILD.DAT.  With a zero-filled BUILD.DAT the script interpreter at
   0x2089d0 runs off into garbage, so further progress needs the real BUILD.DAT.
 * `EE_WATCH=1` prints the TOC table state from the preempt hook.
+
+## Round 7 – jump table analysis fix
+
+First run with the real BUILD.DAT died with `unimplemented ... call target 0033e880`: the `jr` at 0x33e878
+had been given the table of the neighbouring switch (0x3dfb50) because the analyzer preferred the *oldest*
+`lui/addiu` pair in its search window.  Now the nearest `lui` wins and a candidate whose length equals the
+`sltiu` bound is preferred.  Regenerated config/jumptables.toml + ptrtables.toml (two tables changed).
