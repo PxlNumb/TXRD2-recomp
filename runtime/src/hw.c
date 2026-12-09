@@ -131,8 +131,6 @@ void ee_hw_intc_enable(int cause, int on) {
 /* Every guest thread is blocked: jump virtual time to the next device event.
  * Returns 0 when nothing can ever wake anybody (caller reports a deadlock). */
 int ee_hw_idle(R5900Ctx *c) {
-    static unsigned spins;
-    if (++spins > 200000) return 0;
     u64 now = now_ns(), best = ~0ull;
     u64 t0 = 1000000000ull * 100 / 5994;                     /* one frame in ns */
     u64 next_frame = ((now / t0) + 1) * t0;

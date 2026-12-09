@@ -172,3 +172,17 @@ Unknown RPC/IRX services needed: cdvd, (sound/pad/mc not yet reached).
 - After that the game polls scmd #3 ~20k times then every thread blocks (virtual time jumps to 157k frames):
   something it waits for is never signalled (candidate: CD status via scmd #3, or an IOP→EE SIF cmd).
 - Syscalls still unimplemented: 0x02 SetGsCrt, 0x71 GsPutIMR, 0x4a/0x4b.
+
+## Round 6 – CD boot path
+
+* Busy-wait loops never yielded (cooperative scheduler): recomp.py now emits `EE_TICK(c)` on backward
+  branches (`ee_preempt`: polls devices/timers and reschedules every 4096 back-edges).
+* CDVD protocol facts (verified from the game's libcdvd wrappers):
+  * scmd #3 = sceCdGetDiskType (0x14 = PS2 DVD; the game skips BUILD.TOC loading unless it sees 0x14).
+  * ncmd #6 = sceCdSync-style poll, result 0 = idle.  ncmd #14 = status, 0 = not busy.
+  * RPC 0x80000597 (search): name at send+0x24; the IOP writes the sceCdlFILE (lsn,size) back into the
+    SEND buffer; the recv word is the found flag.
+* Result: BUILD.TOC is loaded into the guest (table at [0x3FB070], flag [0x3FB060]=1), the game searches all
+  `\MOV\*.PSS` files and starts streaming BUILD.DAT.  With a zero-filled BUILD.DAT the script interpreter at
+  0x2089d0 runs off into garbage, so further progress needs the real BUILD.DAT.
+* `EE_WATCH=1` prints the TOC table state from the preempt hook.

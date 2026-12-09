@@ -158,6 +158,14 @@ u32 ee_kernel_heap_end(void) { return g_heap_end; }
 
 void ee_kernel_deadlock(void) {
     fprintf(stderr, "kernel: deadlock (thread %d blocked, no runnable thread)\n", cur);
+    for (int i = 1; i < MAX_THREADS; i++) {
+        if (th[i].state == T_FREE) continue;
+        static const char *nm[] = { "free", "dormant", "ready", "running", "wait-sema", "sleep" };
+        fprintf(stderr, "  thread %d: %s%s entry=%08x prio=%d%s", i, nm[th[i].state], th[i].suspended ? "+suspended" : "",
+                th[i].entry, th[i].prio, th[i].state == T_WAIT_SEMA ? " sema=" : "");
+        if (th[i].state == T_WAIT_SEMA) fprintf(stderr, "%d", th[i].wait_sema);
+        fprintf(stderr, "\n");
+    }
     exit(3);
 }
 
@@ -201,8 +209,8 @@ static void switch_to(int next) {
  * higher-priority thread is ready (or it is no longer runnable). */
 static void reschedule(void) {
     int best = pick_best();
-    while (!best) {                                  /* nobody can run: let devices make progress */
-        if (!ee_hw_idle(th[cur].ctx)) ee_kernel_deadlock();
+    for (unsigned spins = 0; !best; spins++) {       /* nobody can run: let devices make progress */
+        if (spins > 200000 || !ee_hw_idle(th[cur].ctx)) ee_kernel_deadlock();
         best = pick_best();
     }
     if (th[cur].state == T_RUNNING && !th[cur].suspended && th[best].prio >= th[cur].prio) return;
@@ -286,6 +294,17 @@ static int thread_of(R5900Ctx *c) {
     for (int i = 1; i < MAX_THREADS; i++)
         if (th[i].state != T_FREE && th[i].ctx == c) return i;
     return cur;
+}
+
+int g_ee_budget = 4096;
+void ee_preempt(R5900Ctx *c) {
+    g_ee_budget = 4096;
+    {   static int w = -1, n; if (w < 0) w = getenv("EE_WATCH") != 0;
+        if (w && (++n % 50) == 0) { u32 t = ee_rd32(c, 0x3fb070u);
+            fprintf(stderr, "watch: [3fb070]=%08x [3fb060]=%08x first=%08x %08x %08x %08x\n", t, ee_rd32(c, 0x3fb060u),
+                    t ? ee_rd32(c, t) : 0, t ? ee_rd32(c, t + 4) : 0, t ? ee_rd32(c, t + 8) : 0, t ? ee_rd32(c, t + 12) : 0); } }
+    ee_hw_poll(c);
+    if (g_int_depth == 0) reschedule();
 }
 
 void ee_syscall(R5900Ctx *c) {

@@ -8,6 +8,8 @@
 
 #include "r5900.h"
 
+int g_ee_budget = 1 << 30;
+void ee_preempt(R5900Ctx *c) { (void)c; g_ee_budget = 1 << 30; }
 void ee_unimplemented(R5900Ctx *c, u32 w, u32 pc) {
     (void)c; (void)pc;
     fprintf(stderr, "UNIMPLEMENTED word=%08x\n", w);

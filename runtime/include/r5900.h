@@ -75,6 +75,12 @@ void ee_hw_write(R5900Ctx *c, u32 addr, u64 value, int size);
 void ee_syscall(R5900Ctx *c);                 /* number in $v1 */
 void ee_break(R5900Ctx *c, u32 pc);
 void ee_unimplemented(R5900Ctx *c, u32 word, u32 pc);
+
+/* Preemption point on backward branches: lets devices/interrupts/higher-priority threads run
+ * while the guest busy-waits (the real EE is preempted by interrupts at any time). */
+extern int g_ee_budget;
+void ee_preempt(R5900Ctx *c);
+#define EE_TICK(c) do { if (--g_ee_budget < 0) ee_preempt(c); } while (0)
 u32 ee_cop0_read(R5900Ctx *c, int reg);
 void ee_cop0_write(R5900Ctx *c, int reg, u32 value);
 int ee_cop0_cond(R5900Ctx *c);

@@ -378,8 +378,10 @@ class Gen:
             for ln in lines:
                 out.append("    " * ind + ln)
 
-        def transfer(target):
+        def transfer(target, frm=None):
             if start <= target < end:
+                if frm is not None and target <= frm:
+                    return "EE_TICK(c); goto L_%08x;" % target      # backward edge: preemption point
                 return "goto L_%08x;" % target
             if target in self.funcs:
                 return "func_%08x(c); return;" % target
@@ -424,10 +426,10 @@ class Gen:
                         emit(["ee_unimplemented(c, 0x%08xu, 0x%08xu);" % (ins.word, pc)])
                     elif k == "b":
                         emit(["{", "    int cond = %s;" % cond] + ["    " + x for x in sl] +
-                             ["    if (cond) { %s }" % transfer(ins.target), "}"])
+                             ["    if (cond) { %s }" % transfer(ins.target, pc), "}"])
                     else:
                         emit(["if (%s) {" % cond] + ["    " + x for x in sl] +
-                             ["    %s" % transfer(ins.target), "}"])
+                             ["    %s" % transfer(ins.target, pc), "}"])
                 elif k == "bal":
                     cond = branch_cond(ins) or "1"
                     likely = ins.mn.endswith("l")
@@ -439,7 +441,7 @@ class Gen:
                         body += ["    " + x for x in sl] + ["    if (cond) { %s }" % call(ins.target), "}"]
                     emit(body)
                 elif k == "j":
-                    emit(sl + [transfer(ins.target)])
+                    emit(sl + [transfer(ins.target, pc)])
                 elif k == "jal":
                     emit([ra(pc)] + sl + [call(ins.target)])
                 elif k == "jalr":

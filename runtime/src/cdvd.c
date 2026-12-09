@@ -103,9 +103,12 @@ static s32 cd_ncmd(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsiz
     case 1: {
         u32 lsn = ee_rd32(c, send), n = ee_rd32(c, send + 4), buf = ee_rd32(c, send + 8);
         if (tracing) fprintf(stderr, "cdvd: read lsn=%u sectors=%u -> %08x\n", lsn, n, buf);
-        if (rsize >= 4) ee_wr32(c, recv, read_sectors(c, lsn, n, buf) ? 1 : 0);
+        int ok = read_sectors(c, lsn, n, buf);
+        if (tracing && n) fprintf(stderr, "cdvd:   -> ok=%d first words %08x %08x %08x\n", ok, ee_rd32(c, buf), ee_rd32(c, buf + 4), ee_rd32(c, buf + 8));
+        if (rsize >= 4) ee_wr32(c, recv, ok ? 1 : 0);
         break;
     }
+    case 6: break;                                                /* sceCdSync: result 0 = not busy (all commands complete instantly) */
     case 14: break;                                               /* not busy */
     default: dump(c, "ncmd", num, send, ssize); if (rsize >= 4) ee_wr32(c, recv, 1);
     }
@@ -116,24 +119,28 @@ static s32 cd_ncmd(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsiz
 static s32 cd_scmd(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsize) {
     clear(c, recv, rsize);
     if (tracing) dump(c, "scmd", num, send, ssize);
-    if (rsize >= 4) ee_wr32(c, recv, 1);
+    u32 v = getenv("CDD") ? (u32)strtoul(getenv("CDD"), 0, 0) : 0;
+    if (num == 3) v = 0x14;                                       /* sceCdGetDiskType: SCECdPS2DVD */
+    if (rsize >= 4) ee_wr32(c, recv, v);
     return 0;
 }
 
 /* 0x80000597: search file.  send: sceCdlFILE (0x24 bytes?) + name; layout verified by log. */
 static s32 cd_search(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsize) {
-    (void)num; (void)ssize; (void)rsize;
+    (void)num; (void)ssize;
     /* ps2sdk layout: file (lsn,size,name[16],date[8]) at +0, then name[256] at +0x24 ... (see log) */
     char name[256];
     u32 i = 0;
     for (; i < 255; i++) { name[i] = (char)ee_rd8(c, send + 0x24 + i); if (!name[i]) break; }
     name[i] = 0;
     DiscFile *d = lookup(name);
-    fprintf(stderr, "cdvd: search \"%s\" -> %s lsn=%u\n", name, d ? "found" : "NOT FOUND", d ? d->lsn : 0);
-    if (!d) { ee_wr32(c, recv + 0x128 - 4, 0); return 0; }
-    ee_wr32(c, recv, d->lsn);
-    ee_wr32(c, recv + 4, (u32)d->size);
-    ee_wr32(c, recv + 0x128 - 4, 1);                              /* result flag (guess) */
+    if (tracing) fprintf(stderr, "cdvd: search \"%s\" -> %s lsn=%u\n", name, d ? "found" : "NOT FOUND", d ? d->lsn : 0);
+    /* The game copies the sceCdlFILE back out of the SEND buffer (IOP writes in place);
+       the recv word (rsize==4) is the found flag. */
+    if (rsize >= 4) ee_wr32(c, recv, d ? 1 : 0);
+    if (!d) return 0;
+    ee_wr32(c, send, d->lsn);
+    ee_wr32(c, send + 4, (u32)d->size);
     return 0;
 }
 
@@ -159,4 +166,5 @@ void ee_cdvd_init(void) {
     ee_sif_register(0x80000595u, cd_ncmd);
     ee_sif_register(0x80000597u, cd_search);
     ee_sif_register(0x8000059Au, cd_diskready);
+    ee_sif_register(0x8000059Cu, cd_diskready);              /* sceCdDiskReady (RPC id seen in the game) */
 }
