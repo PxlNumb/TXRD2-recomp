@@ -300,6 +300,7 @@ static int thread_of(R5900Ctx *c) {
 int g_ee_budget = 4096;
 static struct { u32 fn; u32 n; } g_prof[512];
 static unsigned g_raised[16], g_delivered[16], g_dropped[16];
+extern u32 g_sys_count[256];
 u32 g_ee_calls[16384];
 static void dump_calls(void) {
     FILE *f = fopen("calls.txt", "w");
@@ -310,6 +311,9 @@ static void dump_calls(void) {
 }
 void ee_profile_dump(void) {
     dump_calls();
+    fprintf(stderr, "  syscalls:");
+    for (int i = 0; i < 256; i++) if (g_sys_count[i]) fprintf(stderr, " %02x:%u", i, g_sys_count[i]);
+    fprintf(stderr, "\n");
     if (th[1].ctx)
         fprintf(stderr, "  vsync: counter=%u target=%u wake-thread-var=%u\n", ee_rd32(th[1].ctx, 0x3f3f20u), ee_rd32(th[1].ctx, 0x3f3ee0u),
                 ee_rd32(th[1].ctx, 0x3f3f68u));
@@ -354,6 +358,7 @@ void ee_preempt(R5900Ctx *c, u32 fn) {
     if (g_int_depth == 0) reschedule();
 }
 
+u32 g_sys_count[256];
 void ee_syscall(R5900Ctx *c) {
     s32 n = (s32)c->r[3].uw[0];
     int from_int = n < 0;
@@ -362,6 +367,7 @@ void ee_syscall(R5900Ctx *c) {
     s32 ret = 0;
     int self = thread_of(c);
     ee_hw_poll(c);
+    if (call >= 0 && call < 256) g_sys_count[call]++;
     static int trace = -1, traced;
     if (trace < 0) trace = getenv("EE_TRACE_SYSCALLS") != 0;
     if (trace && traced++ < 200000)

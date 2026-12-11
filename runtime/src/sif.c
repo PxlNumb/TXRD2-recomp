@@ -45,7 +45,8 @@ void hle_sif_call_rpc(R5900Ctx *c) {
     s32 rc = 0;
     static int count_calls = -1;
     if (count_calls < 0) count_calls = getenv("EE_TRACE_RPC") != 0;
-    if (count_calls) fprintf(stderr, "rpc %08x #%u send=%08x ssize=%u recv=%08x rsize=%u ra=%08x\n", id, num, send, ssize, recv, rsize, c->r[31].uw[0]);
+    static unsigned long traced_rpc;
+    if (count_calls && ++traced_rpc <= 3000) fprintf(stderr, "rpc %08x #%u send=%08x ssize=%u recv=%08x rsize=%u ra=%08x\n", id, num, send, ssize, recv, rsize, c->r[31].uw[0]);
     if (h) {
         rc = h(c, num, send, ssize, recv, rsize);
     } else {
