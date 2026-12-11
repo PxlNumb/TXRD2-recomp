@@ -193,3 +193,10 @@ First run with the real BUILD.DAT died with `unimplemented ... call target 0033e
 had been given the table of the neighbouring switch (0x3dfb50) because the analyzer preferred the *oldest*
 `lui/addiu` pair in its search window.  Now the nearest `lui` wins and a candidate whose length equals the
 `sltiu` bound is preferred.  Regenerated config/jumptables.toml + ptrtables.toml (two tables changed).
+
+## Round 8 – vsync wake-up
+
+Main thread slept forever in the game's vsync wait (0x153b48).  Its vblank INTC handler (0x152aa0) wakes it
+through a wrapper (0x114a68) that first calls GetThreadId from interrupt context and, if the id equals the
+target, takes a different path that does not wake anybody.  Our GetThreadId returned the stale "current"
+thread (main) even while all threads were blocked.  Now it returns a non-thread id (0xFF) in that case.

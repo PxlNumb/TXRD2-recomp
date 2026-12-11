@@ -462,7 +462,9 @@ void ee_syscall(R5900Ctx *c) {
         break;
     }
     case 0x2F: /* GetThreadId */
-        ret = self;
+        /* In an interrupt this is the *interrupted* thread.  While every thread is blocked the real kernel
+         * is idling (in its own idle thread), so no guest thread is "current": report a non-thread id. */
+        ret = (from_int && th[self].state != T_RUNNING) ? 0xFF : self;
         break;
     case 0x30:
     case 0x31: { /* ReferThreadStatus(id, ThreadParam*) - minimal */
