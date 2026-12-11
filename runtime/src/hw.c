@@ -120,6 +120,24 @@ static void tick(R5900Ctx *c) {
         ee_dma_print_stats();
         ee_profile_dump();
     }
+    {   /* EE_DUMP=<frame>: save the game's global data (no assets) once, for offline debugging */
+        static long dump_at = -2; static int dumped;
+        if (dump_at == -2) { const char *e = getenv("EE_DUMP"); dump_at = e ? atol(e) : -1; }
+        if (dump_at > 0 && !dumped && (long)frames_done >= dump_at) {
+            static const u32 rng[][2] = { {0x390000, 0x3a0000}, {0x3e0000, 0x400000}, {0x400000, 0x520000} };
+            FILE *f = fopen("mem_dump.bin", "wb");
+            if (f) {
+                for (int i = 0; i < 3; i++) {
+                    u32 hdr[2] = { rng[i][0], rng[i][1] - rng[i][0] };
+                    fwrite(hdr, 4, 2, f);
+                    fwrite(c->ram + rng[i][0], 1, hdr[1], f);
+                }
+                fclose(f);
+                fprintf(stderr, "dumped game globals to mem_dump.bin at frame %llu\n", (unsigned long long)frames_done);
+            }
+            dumped = 1;
+        }
+    }
     busy = 0;
 }
 
