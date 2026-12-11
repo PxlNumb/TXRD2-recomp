@@ -9,8 +9,8 @@ set EE_STATS=1
 set EE_TRACE_RPC=1
 set EE_TRACE_CD=1
 set EE_WATCH=
-set EE_DUMP=300,3000
-set EE_EXIT=6000
+set EE_DUMP=600
+set EE_EXIT=1500
 if exist diag rmdir /s /q diag
 mkdir diag
 dir /s /b "%~2" > diag\arquivos.txt 2>&1

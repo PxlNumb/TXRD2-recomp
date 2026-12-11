@@ -131,14 +131,36 @@ static void tick(R5900Ctx *c) {
             const char *x = getenv("EE_EXIT"); exit_at = x ? strtoull(x, 0, 10) : 0;
         }
         if (next < ndump && frames_done >= dumps[next]) {
-            static const u32 rng[][2] = { {0x390000, 0x3a0000}, {0x3e0000, 0x400000}, {0x400000, 0x520000} };
+            static const u32 rng[][2] = { {0x390000, 0x3a0000}, {0x3e0000, 0x400000}, {0x400000, 0x520000}, {0x520000, 0x1000000} };
             char name[64]; snprintf(name, sizeof name, "mem_dump_%llu.bin", dumps[next]);
             FILE *f = fopen(name, "wb");
             if (f) {
-                for (int i = 0; i < 3; i++) {
+                for (int i = 0; i < 4; i++) {
                     u32 hdr[2] = { rng[i][0], rng[i][1] - rng[i][0] };
                     fwrite(hdr, 4, 2, f);
                     fwrite(c->ram + rng[i][0], 1, hdr[1], f);
+                }
+                {   /* print the task tree of the current mode (see func 0x1a0aa0 / 0x1432f0) */
+                    #define RD(a) ee_rd32(c, (u32)(a))
+                    u32 mode = RD(0x3fb008), list = RD(RD(0x3fb028) + 4 * mode);
+                    fprintf(stderr, "TREE mode=%u list=%08x state=%u\n", mode, list, (unsigned)ee_rd8(c, 0x3b31f0));
+                    for (u32 p = list; p && (s32)RD(p) > 0; p += 8) {
+                        u32 root = RD(RD(p));
+                        fprintf(stderr, " root %08x (via %08x)\n", root, RD(p));
+                        int n = 0;
+                        for (u32 ch = RD(root + 0xc); ch && n < 64; ch = RD(ch + 4), n++) {
+                            fprintf(stderr, "  child %08x vt=%08x flags=%08x fn=%08x\n", ch, RD(ch), RD(ch + 0x10), RD(ch + 0x1c));
+                            int m = 0;
+                            for (u32 g = RD(ch + 0xc); g && m < 32; g = RD(g + 4), m++)
+                                fprintf(stderr, "    grandchild %08x vt=%08x flags=%08x fn=%08x\n", g, RD(g), RD(g + 0x10), RD(g + 0x1c));
+                        }
+                    }
+                    {   u32 o = RD(0x501498);
+                        fprintf(stderr, "UIOBJ %08x:", o);
+                        for (u32 i = 0; i < 0x98; i += 4) fprintf(stderr, " %08x", RD(o + i));
+                        fprintf(stderr, "\n");
+                    }
+                    #undef RD
                 }
                 fclose(f);
                 fprintf(stderr, "dumped game globals to %s\n", name);

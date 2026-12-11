@@ -208,3 +208,8 @@ thread (main) even while all threads were blocked.  Now it returns a non-thread 
 - The game searched ~70 movie files (\MOV\MV0..MV2\*.PSS): ALL "NOT FOUND" because cdvd.c only looked at the top-level of --disc using the
   last path component. Fixed: full relative path (MOV/MV0/00_OP.PSS) + case variants + flat fallback; MAX_FILES 512.
   Hypothesis: movie table / opening-movie mode needs the PSS entries found. run_diag.bat now also writes diag\arquivos.txt (file names only).
+- Round 9b: with MOV found the behaviour is identical => movie hypothesis rejected (movie functions still 0 calls; PSS never read).
+  Earlier "empty task tree" claim was WRONG (nodes live in heap > 0x520000, not in the dump). Real tree (printed by EE_DUMP now):
+  mode 1 has two tasks: fn 0x20b2e0 (UI/menu state machine on object [0x501498], sub-state at +0x18 values 0x31..0x36, pad masks 0x80/0x80000/0x100000)
+  and fn 0x219e40 (calls 0x2123b0, 0x209900); both run every frame. Reads from BUILD.DAT are UCL-compressed (magic 00 E9 'UCL' FF 01 1A) and decoded by game code.
+  Next: dump now includes heap 0x520000-0x1000000 + TREE/UIOBJ prints.
