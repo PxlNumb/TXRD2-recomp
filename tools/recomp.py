@@ -373,6 +373,8 @@ class Gen:
             if ins.kind == "jr" and pc in self.jt:
                 labels.update(t for t in self.jt[pc] if start <= t < end)
         out = ["void func_%08x(R5900Ctx *c) {" % start]
+        if getattr(self, "index", None) and start in self.index:
+            out.append("    EE_ENTER(%d);" % self.index[start])
 
         def emit(lines, ind=1):
             for ln in lines:
@@ -527,6 +529,7 @@ def write_outputs(gen, funcs, outdir, per_file):
         if fn.startswith("part_") or fn in ("funcs.h", "func_table.c", "hle_decls.h"):
             os.remove(os.path.join(outdir, fn))
     starts = sorted(funcs)
+    gen.index = {a: i for i, a in enumerate(starts)}
     with open(os.path.join(outdir, "funcs.h"), "w") as f:
         f.write('#include "r5900.h"\n#include "hle_decls.h"\n')
         for a in starts:

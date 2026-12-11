@@ -300,7 +300,16 @@ static int thread_of(R5900Ctx *c) {
 int g_ee_budget = 4096;
 static struct { u32 fn; u32 n; } g_prof[512];
 static unsigned g_raised[16], g_delivered[16], g_dropped[16];
+u32 g_ee_calls[16384];
+static void dump_calls(void) {
+    FILE *f = fopen("calls.txt", "w");
+    if (!f) return;
+    for (u32 i = 0; i < ee_func_count && i < 16384; i++)
+        if (g_ee_calls[i]) fprintf(f, "%08x %u\n", ee_func_table[i].addr, g_ee_calls[i]);
+    fclose(f);
+}
 void ee_profile_dump(void) {
+    dump_calls();
     if (th[1].ctx)
         fprintf(stderr, "  vsync: counter=%u target=%u wake-thread-var=%u\n", ee_rd32(th[1].ctx, 0x3f3f20u), ee_rd32(th[1].ctx, 0x3f3ee0u),
                 ee_rd32(th[1].ctx, 0x3f3f68u));

@@ -79,6 +79,8 @@ void ee_unimplemented(R5900Ctx *c, u32 word, u32 pc);
 /* Preemption point on backward branches: lets devices/interrupts/higher-priority threads run
  * while the guest busy-waits (the real EE is preempted by interrupts at any time). */
 extern int g_ee_budget;
+extern u32 g_ee_calls[];                       /* per-function entry counters (EE_STATS dumps calls.txt) */
+#define EE_ENTER(i) (g_ee_calls[i]++)
 void ee_preempt(R5900Ctx *c, u32 fn);
 void ee_profile_dump(void);                    /* top sampled guest functions (EE_STATS) */
 #define EE_TICK(c, fn) do { if (--g_ee_budget < 0) ee_preempt(c, fn); } while (0)
