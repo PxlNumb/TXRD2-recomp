@@ -299,11 +299,20 @@ static int thread_of(R5900Ctx *c) {
 
 int g_ee_budget = 4096;
 static struct { u32 fn; u32 n; } g_prof[512];
+static unsigned g_raised[16], g_delivered[16], g_dropped[16];
 void ee_profile_dump(void) {
+    if (th[1].ctx)
+        fprintf(stderr, "  vsync: counter=%u target=%u wake-thread-var=%u\n", ee_rd32(th[1].ctx, 0x3f3f20u), ee_rd32(th[1].ctx, 0x3f3ee0u),
+                ee_rd32(th[1].ctx, 0x3f3f68u));
+    for (int k = 0; k < 16; k++)
+        if (g_raised[k]) fprintf(stderr, "  intc cause %d: raised %u, delivered %u, dropped(busy) %u\n", k, g_raised[k], g_delivered[k], g_dropped[k]);
+    for (int i = 1; i < MAX_INTC; i++)
+        if (intc[i].used) fprintf(stderr, "  intc handler id=%d cause=%d fn=%08x\n", i, intc[i].cause, intc[i].handler);
     static const char *nm[] = { "free", "dormant", "ready", "running", "wait-sema", "sleep" };
     for (int i = 1; i < MAX_THREADS; i++) {
         if (th[i].state == T_FREE) continue;
-        fprintf(stderr, "  thread %d: %s entry=%08x prio=%d", i, nm[th[i].state], th[i].entry, th[i].prio);
+        fprintf(stderr, "  thread %d%s: %s%s entry=%08x prio=%d wakeups=%d", i, i == cur ? "(current)" : "", nm[th[i].state],
+                th[i].suspended ? "+SUSPENDED" : "", th[i].entry, th[i].prio, th[i].wakeup_count);
         if (th[i].state == T_WAIT_SEMA) fprintf(stderr, " sema=%d(count %d)", th[i].wait_sema, sem[th[i].wait_sema].count);
         if (th[i].state == T_WAIT_SEMA || th[i].state == T_SLEEP) fprintf(stderr, " blocked-at-ra=%08x", th[i].wait_ra);
         fprintf(stderr, "\n");
@@ -329,6 +338,7 @@ void ee_preempt(R5900Ctx *c, u32 fn) {
         if (g_prof[h].fn == fn || !g_prof[h].n) { g_prof[h].fn = fn; g_prof[h].n++; break; }
     {   static int w = -1, n; if (w < 0) w = getenv("EE_WATCH") != 0;
         if (w && (++n % 50) == 0) { u32 t = ee_rd32(c, 0x3fb070u);
+            fprintf(stderr, "watch: vsync cnt [3f3f20]=%u target [3f3ee0]=%u; ", ee_rd32(c, 0x3f3f20u), ee_rd32(c, 0x3f3ee0u));
             fprintf(stderr, "watch: [3fb070]=%08x [3fb060]=%08x first=%08x %08x %08x %08x\n", t, ee_rd32(c, 0x3fb060u),
                     t ? ee_rd32(c, t) : 0, t ? ee_rd32(c, t + 4) : 0, t ? ee_rd32(c, t + 8) : 0, t ? ee_rd32(c, t + 12) : 0); } }
     ee_hw_poll(c);
@@ -678,14 +688,16 @@ void ee_syscall(R5900Ctx *c) {
 
 /* ---- host-driven interrupts --------------------------------------------------------------------------- */
 void ee_kernel_raise_intc(R5900Ctx *c, int cause) {
+    if (cause >= 0 && cause < 16) g_raised[cause]++;
     if (cause == 2 && g_vsync_flag[0]) {
         ee_wr32(c, g_vsync_flag[0], 1);
         if (g_vsync_flag[1]) ee_wr32(c, g_vsync_flag[1], 1);
     }
-    if (g_int_depth) return;
+    if (g_int_depth) { if (cause >= 0 && cause < 16) g_dropped[cause]++; return; }
     g_int_depth++;
     for (int i = 1; i < MAX_INTC; i++) {
         if (!intc[i].used || intc[i].cause != cause) continue;
+        if (cause >= 0 && cause < 16) g_delivered[cause]++;
         R5900Ctx ic = *c;                                  /* handlers get their own registers */
         ic.r[4].ud[0] = (u64)cause;
         ic.r[5].ud[0] = 0;
