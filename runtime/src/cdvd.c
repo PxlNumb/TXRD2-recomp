@@ -10,9 +10,9 @@
 #include <ctype.h>
 #include "ee_sif.h"
 
-#define MAX_FILES 64
+#define MAX_FILES 512
 #define SECTOR 2048u
-typedef struct { char name[64]; char path[512]; u32 lsn, sectors; u64 size; } DiscFile;
+typedef struct { char name[256]; char path[512]; u32 lsn, sectors; u64 size; } DiscFile;
 static DiscFile files[MAX_FILES];
 static int nfiles;
 static u32 next_lsn = 1000;
@@ -21,30 +21,50 @@ static int tracing = -1;
 
 void ee_cdvd_set_dir(const char *d) { snprintf(disc_dir, sizeof disc_dir, "%s", d); }
 
-static void norm(char *dst, const char *src, size_t n) {          /* "\\BUILD.TOC;1" -> "BUILD.TOC" */
+/* "\\MOV\\MV0\\00_OP.PSS;1" -> "MOV/MV0/00_OP.PSS" (full relative path, upper case, '/' separators) */
+static void norm(char *dst, const char *src, size_t n) {
     size_t j = 0;
+    while (*src == '\\' || *src == '/') src++;
     for (; *src && j + 1 < n; src++) {
         if (*src == ';') break;
-        if (*src == '\\' || *src == '/') { j = 0; continue; }       /* keep the last component only */
-        dst[j++] = (char)toupper((unsigned char)*src);
+        dst[j++] = (*src == '\\') ? '/' : (char)toupper((unsigned char)*src);
     }
     dst[j] = 0;
 }
 
+static int try_open(const char *rel, char *path, size_t pn) {
+    char low[256];
+    size_t k = 0;
+    for (; rel[k] && k < 255; k++) low[k] = (char)tolower((unsigned char)rel[k]);
+    low[k] = 0;
+    const char *cands[2] = { rel, low };
+    for (int i = 0; i < 2; i++) {
+        snprintf(path, pn, "%s/%s", disc_dir, cands[i]);
+        FILE *f = fopen(path, "rb");
+        if (f) { fclose(f); return 1; }
+    }
+    /* last resort: same file name directly in the disc folder (flat layout) */
+    const char *base = strrchr(rel, '/');
+    base = base ? base + 1 : rel;
+    for (int i = 0; i < 2; i++) {
+        char b[128]; size_t m = 0;
+        for (; base[m] && m < 127; m++) b[m] = i ? (char)tolower((unsigned char)base[m]) : base[m];
+        b[m] = 0;
+        snprintf(path, pn, "%s/%s", disc_dir, b);
+        FILE *f = fopen(path, "rb");
+        if (f) { fclose(f); return 1; }
+    }
+    return 0;
+}
+
 static DiscFile *lookup(const char *name) {
-    char n[64];
+    char n[256];
     norm(n, name, sizeof n);
     for (int i = 0; i < nfiles; i++) if (!strcmp(files[i].name, n)) return &files[i];
     if (nfiles >= MAX_FILES) return 0;
-    static const char *cases[2] = { "%s/%s", "%s/%s" };
-    char path[512], low[64];
-    for (size_t k = 0; n[k] || (low[k] = 0, 0); k++) low[k] = (char)tolower((unsigned char)n[k]);
-    (void)cases;
-    FILE *f = 0;
-    for (int pass = 0; pass < 2 && !f; pass++) {
-        snprintf(path, sizeof path, "%s/%s", disc_dir, pass ? low : n);
-        f = fopen(path, "rb");
-    }
+    char path[512];
+    if (!try_open(n, path, sizeof path)) return 0;
+    FILE *f = fopen(path, "rb");
     if (!f) return 0;
     fseek(f, 0, SEEK_END);
     long long sz = (long long)ftell(f);

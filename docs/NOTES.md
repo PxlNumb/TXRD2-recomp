@@ -200,3 +200,11 @@ Main thread slept forever in the game's vsync wait (0x153b48).  Its vblank INTC 
 through a wrapper (0x114a68) that first calls GetThreadId from interrupt context and, if the id equals the
 target, takes a different path that does not wake anybody.  Our GetThreadId returned the stale "current"
 thread (main) even while all threads were blocked.  Now it returns a non-thread id (0xFF) in that case.
+
+## Round 9 (diag.zip analysis)
+- Frame loop runs (6000 frames), vsync OK. State machine at func 0x1a0aa0 (state byte [0x3b31f0]) is in "run" state of mode 1;
+  the two mode-1 root nodes (0x501490/0x5014c0, list at 0x397810) have no children -> nothing renders. Mode 0 (loading) finished.
+- Task-type table at 0x3968d8 (stride 24, first fn 0x13a4d0 = render task) is referenced by no code/data we can see; creators never run.
+- The game searched ~70 movie files (\MOV\MV0..MV2\*.PSS): ALL "NOT FOUND" because cdvd.c only looked at the top-level of --disc using the
+  last path component. Fixed: full relative path (MOV/MV0/00_OP.PSS) + case variants + flat fallback; MAX_FILES 512.
+  Hypothesis: movie table / opening-movie mode needs the PSS entries found. run_diag.bat now also writes diag\arquivos.txt (file names only).

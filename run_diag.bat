@@ -13,6 +13,7 @@ set EE_DUMP=300,3000
 set EE_EXIT=6000
 if exist diag rmdir /s /q diag
 mkdir diag
+dir /s /b "%~2" > diag\arquivos.txt 2>&1
 build\Release\txrd2.exe "%~1" --disc "%~2" > diag\saida.txt 2>&1
 move /y calls.txt diag\ >nul 2>&1
 move /y mem_dump_*.bin diag\ >nul 2>&1
