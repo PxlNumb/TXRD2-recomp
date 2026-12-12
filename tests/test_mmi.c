@@ -10,6 +10,8 @@
 
 int g_ee_budget = 1 << 30;
 u32 g_ee_calls[16384];
+u32 g_ee_watch[4];
+void ee_watch_hit(R5900Ctx *c, u32 a, u64 v, int size) { (void)c; (void)a; (void)v; (void)size; }
 void ee_preempt(R5900Ctx *c, u32 fn) { (void)c; (void)fn; g_ee_budget = 1 << 30; }
 void ee_unimplemented(R5900Ctx *c, u32 w, u32 pc) {
     (void)c; (void)pc;
