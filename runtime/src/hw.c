@@ -130,6 +130,24 @@ static void tick(R5900Ctx *c) {
             while (e && *e && ndump < 8) { dumps[ndump++] = strtoull(e, (char **)&e, 10); if (*e == ',') e++; else break; }
             const char *x = getenv("EE_EXIT"); exit_at = x ? strtoull(x, 0, 10) : 0;
         }
+        {   /* EE_POKE=frame:addr:value[,..]  (addr may be "ui+0x1c" = relative to the object at [0x501498]) -- experiments only */
+            static int np = -1; static unsigned long long pf[8]; static char pa[8][24]; static u32 pv[8]; static int done[8];
+            if (np < 0) {
+                np = 0; const char *e = getenv("EE_POKE");
+                while (e && *e && np < 8) {
+                    char a[24]; unsigned long long fr; unsigned v;
+                    if (sscanf(e, "%llu:%23[^:]:%i", &fr, a, &v) != 3) break;
+                    pf[np] = fr; snprintf(pa[np], 24, "%s", a); pv[np] = v; np++;
+                    e = strchr(e, ','); if (!e) break; e++;
+                }
+            }
+            for (int i = 0; i < np; i++) if (!done[i] && frames_done >= pf[i]) {
+                u32 ad = (u32)strtoul(pa[i][0] == 'u' ? pa[i] + 3 : pa[i], 0, 0);
+                if (pa[i][0] == 'u') ad += ee_rd32(c, 0x501498);
+                ee_wr32(c, ad, pv[i]); done[i] = 1;
+                fprintf(stderr, "poke: [%08x] = %08x at frame %llu\n", ad, pv[i], frames_done);
+            }
+        }
         if (next < ndump && frames_done >= dumps[next]) {
             static const u32 rng[][2] = { {0x390000, 0x3a0000}, {0x3e0000, 0x400000}, {0x400000, 0x520000}, {0x520000, 0x1000000} };
             char name[64]; snprintf(name, sizeof name, "mem_dump_%llu.bin", dumps[next]);

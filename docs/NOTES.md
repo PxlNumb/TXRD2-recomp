@@ -213,3 +213,9 @@ thread (main) even while all threads were blocked.  Now it returns a non-thread 
   mode 1 has two tasks: fn 0x20b2e0 (UI/menu state machine on object [0x501498], sub-state at +0x18 values 0x31..0x36, pad masks 0x80/0x80000/0x100000)
   and fn 0x219e40 (calls 0x2123b0, 0x209900); both run every frame. Reads from BUILD.DAT are UCL-compressed (magic 00 E9 'UCL' FF 01 1A) and decoded by game code.
   Next: dump now includes heap 0x520000-0x1000000 + TREE/UIOBJ prints.
+- Round 9c (diag with heap dump): mode 1 task tree has 2 tasks (0x20b2e0 UI state machine, 0x219e40) running every frame; UI object at [0x501498]
+  = 0xde3ef0, current scene [+0x18]=1, next scene [+0x1c]=1 (idle, waiting for a transition request; input/pad driven via [0x14b8] button masks).
+  Display flip (0x1538f0) only writes GS privileged regs when [0x3f3ec0] != 0; [0x3f3ec0] is latched from scratchpad [0x70000038] in func 0x1a9400
+  and stays 0 => no frame is ever posted. DMA writers 0x153130 (only via 0x18bac0) and 0x152b30 never run.
+  Static table 0x3968d8 (stride 24: fn,0,2,0,0,-1; fns 0x13a830,0x13a4d0,...) is ELF data, consumer not found yet.
+  Local experiment tool: EE_POKE="frame:addr:value" (addr may be "ui+0x1c"). Poking next-scene did not start rendering.
