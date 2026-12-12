@@ -219,3 +219,8 @@ thread (main) even while all threads were blocked.  Now it returns a non-thread 
   and stays 0 => no frame is ever posted. DMA writers 0x153130 (only via 0x18bac0) and 0x152b30 never run.
   Static table 0x3968d8 (stride 24: fn,0,2,0,0,-1; fns 0x13a830,0x13a4d0,...) is ELF data, consumer not found yet.
   Local experiment tool: EE_POKE="frame:addr:value" (addr may be "ui+0x1c"). Poking next-scene did not start rendering.
+- Round 9d: debug tools EE_WATCHW=lo[-hi] (prints guest ra of writes), gs priv regs printout. Findings: no DMA/GIF kick other than boot ones; draw packets ARE built
+  each frame (0x19a0f0 -> A+D regs). Vsync callback 0x14da50 walks a request queue (list head [0x3f3bf4], node+8 = request, node+0xc = type, jump table at 0x3d5430,
+  handlers call 0x125xxx wrappers = CD/IOP/sound commands). In the user's dump one request (node 0x655210, req 0x152dc80, type 1) is polled forever
+  (0x14d640 called 735x) and never completes -> probable blocker (some IOP/CD/sound op our HLE never finishes). diag now prints QLIST/node/req words.
+  Pad: padman never bound; scene 1 idle. [0x3b3524]=6 (ELF initial) boot var; 0x5014b0=1.

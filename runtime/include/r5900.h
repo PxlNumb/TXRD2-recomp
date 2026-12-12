@@ -123,8 +123,11 @@ static inline u8 *ee_ptr(R5900Ctx *c, u32 a) {
         }                                                        \
         return (T)ee_hw_read(c, a, SZ);                          \
     }
+extern u32 g_ee_watch[4];                 /* EE_WATCHW=addr,...: debug write watch (0 = off) */
+void ee_watch_hit(R5900Ctx *c, u32 a, u64 v, int size);
 #define EE_DEF_WR(NAME, T, SZ)                                   \
     static inline void NAME(R5900Ctx *c, u32 a, T v) {           \
+        if (__builtin_expect(g_ee_watch[0] != 0, 0) && (a & ~3u) >= g_ee_watch[1] && (a & ~3u) <= g_ee_watch[2]) ee_watch_hit(c, a, (u64)v, SZ); \
         u8 *p = ee_ptr(c, a);                                    \
         if (p) {                                                 \
             memcpy(p, &v, sizeof v);                             \
@@ -149,6 +152,7 @@ static inline u64 ee_rd64(R5900Ctx *c, u32 a) {
     return (u64)ee_hw_read(c, a, 4) | ((u64)ee_hw_read(c, a + 4, 4) << 32);
 }
 static inline void ee_wr64(R5900Ctx *c, u32 a, u64 v) {
+    if (__builtin_expect(g_ee_watch[0] != 0, 0) && (a & ~3u) <= g_ee_watch[2] && (a & ~3u) + 4 >= g_ee_watch[1]) ee_watch_hit(c, a, v, 8);
     u8 *p = ee_ptr(c, a);
     if (p) {
         memcpy(p, &v, 8);

@@ -103,7 +103,7 @@ static void dma_run(R5900Ctx *c, int i) {
                 if (dir_from) {
                     memcpy(c->ram + (madr & (EE_RAM_SIZE - 1)), c->spad + (h->sadr & 0x3FFF), qwc * 16);
                 } else if (i == 9) {                           /* toSPR */
-                    memcpy(c->spad + (h->sadr & 0x3FFF), src, qwc * 16);
+                    { if (g_ee_watch[0] && 0x70000000u + (h->sadr & 0x3FFF) <= g_ee_watch[2] && 0x70000000u + (h->sadr & 0x3FFF) + qwc * 16 > g_ee_watch[1]) fprintf(stderr, "watchw: SPR dma into spad+%x len %x\n", h->sadr & 0x3FFF, qwc * 16); memcpy(c->spad + (h->sadr & 0x3FFF), src, qwc * 16); }
                     h->sadr += qwc * 16;
                 } else if (i == 2) {
                     gif_process(src, qwc * 16, 3);

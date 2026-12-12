@@ -149,11 +149,11 @@ static void tick(R5900Ctx *c) {
             }
         }
         if (next < ndump && frames_done >= dumps[next]) {
-            static const u32 rng[][2] = { {0x390000, 0x3a0000}, {0x3e0000, 0x400000}, {0x400000, 0x520000}, {0x520000, 0x1000000} };
+            static const u32 rng[][2] = { {0x390000, 0x3a0000}, {0x3e0000, 0x400000}, {0x400000, 0x520000}, {0x520000, 0x1000000}, {0x1000000, 0x2000000} };
             char name[64]; snprintf(name, sizeof name, "mem_dump_%llu.bin", dumps[next]);
             FILE *f = fopen(name, "wb");
             if (f) {
-                for (int i = 0; i < 4; i++) {
+                for (int i = 0; i < (getenv("EE_DUMP_ALL") ? 5 : 4); i++) {
                     u32 hdr[2] = { rng[i][0], rng[i][1] - rng[i][0] };
                     fwrite(hdr, 4, 2, f);
                     fwrite(c->ram + rng[i][0], 1, hdr[1], f);
@@ -178,6 +178,24 @@ static void tick(R5900Ctx *c) {
                         for (u32 i = 0; i < 0x98; i += 4) fprintf(stderr, " %08x", RD(o + i));
                         fprintf(stderr, "\n");
                     }
+                    fprintf(stderr, "BOOTVARS 3b3524=%02x 3b3518=%08x 3b352c=%08x 5014b0=%08x\n", (unsigned)ee_rd8(c, 0x3b3524), RD(0x3b3518), RD(0x3b352c), RD(0x5014b0));
+                    {   /* request queue processed by the vsync callback 0x14da50 (list head [0x3f3bf4]) */
+                        static const u32 heads[] = { 0x3f3bd4, 0x3f3be0, 0x3f3be8, 0x3f3bf4 };
+                        for (unsigned h = 0; h < 4; h++) {
+                            u32 hd = heads[h];
+                            fprintf(stderr, "QLIST %08x: head=%08x tail=%08x\n", hd, RD(hd + 4), RD(hd + 8));
+                            u32 nd = (h == 3) ? RD(hd) : RD(hd + 4);
+                            for (int k = 0; nd && k < 6; k++) {
+                                fprintf(stderr, "  node %08x:", nd);
+                                for (u32 i = 0; i < 0x30; i += 4) fprintf(stderr, " %08x", RD(nd + i));
+                                u32 rq = RD(nd + 8);
+                                fprintf(stderr, "\n    req %08x:", rq);
+                                for (u32 i = 0; i < 0x50; i += 4) fprintf(stderr, " %08x", RD(rq + i));
+                                fprintf(stderr, "\n");
+                                nd = RD(nd + 4);
+                            }
+                        }
+                    }
                     #undef RD
                 }
                 fclose(f);
@@ -188,6 +206,11 @@ static void tick(R5900Ctx *c) {
         if (exit_at && frames_done >= exit_at) {
             fprintf(stderr, "[exit after %llu frames]\n", (unsigned long long)frames_done);
             gs_print_stats(); ee_dma_print_stats(); ee_profile_dump();
+            {   static const u32 pr[] = { 0x00, 0x20, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xa0, 0xe0, 0x1000 };
+                fprintf(stderr, "gs priv regs:");
+                for (unsigned i = 0; i < sizeof pr / 4; i++) { u64 v; memcpy(&v, gsreg + pr[i], 8); fprintf(stderr, " %x=%llx", pr[i], (unsigned long long)v); }
+                fprintf(stderr, "\n");
+            }
             fflush(stderr);
             exit(0);
         }

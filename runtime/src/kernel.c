@@ -241,6 +241,7 @@ static void thread_main(void *p) {
 
 /* ---- init ----------------------------------------------------------------------------------- */
 void ee_kernel_init(R5900Ctx *main_ctx) {
+    { extern void ee_watch_init(void); ee_watch_init(); }
     memset(th, 0, sizeof th);
     memset(sem, 0, sizeof sem);
     memset(intc, 0, sizeof intc);
@@ -723,4 +724,19 @@ void ee_kernel_raise_intc(R5900Ctx *c, int cause) {
         ee_call(&ic, intc[i].handler);
     }
     g_int_depth--;
+}
+
+/* debug write watch: EE_WATCHW=lo[-hi]  (hex ok). Prints guest ra/function of each write. */
+u32 g_ee_watch[4];
+void ee_watch_hit(R5900Ctx *c, u32 a, u64 v, int size) {
+    static int n;
+    if (n++ > 400) return;
+    fprintf(stderr, "watchw: [%08x] <= %llx (size %d) ra=%08x sp=%08x\n", a, (unsigned long long)v, size, c->r[31].uw[0], c->r[29].uw[0]);
+}
+void ee_watch_init(void) {
+    const char *e = getenv("EE_WATCHW");
+    if (!e) return;
+    char *end; u32 lo = (u32)strtoul(e, &end, 0), hi = lo;
+    if (*end == '-') hi = (u32)strtoul(end + 1, 0, 0);
+    g_ee_watch[1] = lo & ~3u; g_ee_watch[2] = hi; g_ee_watch[0] = 1;
 }
