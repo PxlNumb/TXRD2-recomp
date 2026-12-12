@@ -97,6 +97,7 @@ static void tick(R5900Ctx *c) {
     static int busy;
     if (busy) return;
     busy = 1;
+    { extern void ee_sif_run_pending(R5900Ctx *); ee_sif_run_pending(c); }
     if (!t0) t0 = now_ns();
     u64 f = (now_ns() - t0) * 5994ull / 100ull / 1000000000ull;   /* frames elapsed */
     while (frames_done < f) {

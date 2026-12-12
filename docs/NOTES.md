@@ -224,3 +224,6 @@ thread (main) even while all threads were blocked.  Now it returns a non-thread 
   handlers call 0x125xxx wrappers = CD/IOP/sound commands). In the user's dump one request (node 0x655210, req 0x152dc80, type 1) is polled forever
   (0x14d640 called 735x) and never completes -> probable blocker (some IOP/CD/sound op our HLE never finishes). diag now prints QLIST/node/req words.
   Pad: padman never bound; scene 1 idle. [0x3b3524]=6 (ELF initial) boot var; 0x5014b0=1.
+- Round 9e: stuck queue request (req 0x152dc80, flags=8, type 1 -> func 0x125be8 = async sceSifCallRpc wrapper). Cause (hypothesis): our hle_sif_call_rpc ran the end-callback
+  INSIDE the call; the game sets its busy flag [0x395750]=1 after the call returns and the callback (0x125b90) clears it -> flag stuck, queue never drains.
+  Fix: callbacks queued and run at the next hw tick (ee_sif_run_pending). Needs user test.

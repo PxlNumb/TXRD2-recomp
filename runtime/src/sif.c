@@ -35,6 +35,8 @@ void hle_sif_bind_rpc(R5900Ctx *c) {
     c->r[2].sd[0] = 0;
 }
 
+static struct { u32 f, p; } pend[32];
+static int npend, in_pend;
 /* int sceSifCallRpc(cd, rpc_number, mode, send, ssize, recv, rsize, end_func, end_param) */
 void hle_sif_call_rpc(R5900Ctx *c) {
     u32 cd = c->r[4].uw[0], num = c->r[5].uw[0];
@@ -61,13 +63,28 @@ void hle_sif_call_rpc(R5900Ctx *c) {
         }
         for (u32 i = 0; i < rsize; i++) ee_wr8(c, recv + i, 0);
     }
-    if (endf) {                                     /* completion callback, run on the caller */
-        R5900Ctx saved = *c;
-        c->r[4].ud[0] = endp;
-        ee_call(c, endf);
-        *c = saved;
+    if (endf) {
+        /* Completion callback must run AFTER sceSifCallRpc has returned (the real IOP answers later, from an
+         * interrupt).  The game sets its "busy" flag right after the call returns, and the callback clears it:
+         * running the callback inside the call left the flag set forever. Queue it for the next hw tick. */
+        if (npend < 32) { pend[npend].f = endf; pend[npend].p = endp; npend++; }
     }
     c->r[2].sd[0] = rc < 0 ? rc : 0;
+}
+
+void ee_sif_run_pending(R5900Ctx *c) {
+    if (!npend || in_pend) return;
+    in_pend = 1;
+    while (npend) {
+        u32 f = pend[0].f, p = pend[0].p;
+        for (int i = 1; i < npend; i++) pend[i - 1] = pend[i];
+        npend--;
+        R5900Ctx saved = *c;
+        c->r[4].ud[0] = p;
+        ee_call(c, f);
+        *c = saved;
+    }
+    in_pend = 0;
 }
 
 /* int sceSifCheckStatRpc(cd): 0 = finished (always) */
