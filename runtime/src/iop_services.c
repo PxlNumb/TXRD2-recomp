@@ -14,6 +14,22 @@ static s32 lgdev(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsize)
     return 0;
 }
 
+/* Memory card server (mcserv.irx), id 0x80000400.  There is no card: cmd 254 (sceMcInit) succeeds and reports
+ * server versions; every other command answers result = -1 (sceMcResultNoCard).  The game (libmc) treats a
+ * missing server handle as error -100 and never finishes its first queued card request otherwise. */
+static s32 mcserv(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsize) {
+    (void)send; (void)ssize;
+    for (u32 i = 0; i < rsize; i++) ee_wr8(c, recv + i, 0);
+    static int seen[256];
+    if (num == 254) {
+        if (rsize >= 12) { ee_wr32(c, recv, 0); ee_wr32(c, recv + 4, 0x20au); ee_wr32(c, recv + 8, 0x20au); }
+    } else {
+        if (rsize >= 4) ee_wr32(c, recv, (u32)-1);
+        if (num < 256 && !seen[num]++) fprintf(stderr, "mcserv: cmd %u -> no card\n", num);
+    }
+    return 0;
+}
+
 /* The game's own sound driver (id 0x00099900).  Commands complete at once.  When the caller
  * armed the completion callback (globals 0x4C5978 = function, 0x4C597C = context), call it the
  * way the IOP's completion message would: callback(0, &result, context) with result[0] = 1.
@@ -40,5 +56,6 @@ static s32 sound_drv(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rs
 void ee_iop_services_init(void) {
     ee_sif_register(0x00099900u, sound_drv);
     ee_sif_register(0x046D046Du, lgdev);
+    ee_sif_register(0x80000400u, mcserv);
     ee_cdvd_init();
 }

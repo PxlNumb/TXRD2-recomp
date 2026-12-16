@@ -227,3 +227,6 @@ thread (main) even while all threads were blocked.  Now it returns a non-thread 
 - Round 9e: stuck queue request (req 0x152dc80, flags=8, type 1 -> func 0x125be8 = async sceSifCallRpc wrapper). Cause (hypothesis): our hle_sif_call_rpc ran the end-callback
   INSIDE the call; the game sets its busy flag [0x395750]=1 after the call returns and the callback (0x125b90) clears it -> flag stuck, queue never drains.
   Fix: callbacks queued and run at the next hw tick (ee_sif_run_pending). Needs user test.
+- Round 9f: the stuck request is a MEMORY CARD op: client data 0x3ed800 has id 0x80000400 (mcserv) but [cd+0x24]=0 (game cleared the handle after sceMcInit (cmd 254) got a zeroed reply),
+  so 0x125be8 returns -100 forever and the queue head never completes. The end-callback fix (round 9e) was unrelated (callback never ran since no RPC was issued).
+  Added mcserv HLE (iop_services.c): cmd 254 -> result 0 + versions 0x20a, others -> -1 (no card). Needs user test.
