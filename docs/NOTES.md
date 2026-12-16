@@ -230,3 +230,4 @@ thread (main) even while all threads were blocked.  Now it returns a non-thread 
 - Round 9f: the stuck request is a MEMORY CARD op: client data 0x3ed800 has id 0x80000400 (mcserv) but [cd+0x24]=0 (game cleared the handle after sceMcInit (cmd 254) got a zeroed reply),
   so 0x125be8 returns -100 forever and the queue head never completes. The end-callback fix (round 9e) was unrelated (callback never ran since no RPC was issued).
   Added mcserv HLE (iop_services.c): cmd 254 -> result 0 + versions 0x20a, others -> -1 (no card). Needs user test.
+- Round 9g: libmc init (0x125078) rejects mcserv version < 522 and mcman version < 526 (clears cd+0x24 -> every card op fails with -100). mcserv HLE now reports 0x20e/0x20e.

@@ -22,7 +22,7 @@ static s32 mcserv(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsize
     for (u32 i = 0; i < rsize; i++) ee_wr8(c, recv + i, 0);
     static int seen[256];
     if (num == 254) {
-        if (rsize >= 12) { ee_wr32(c, recv, 0); ee_wr32(c, recv + 4, 0x20au); ee_wr32(c, recv + 8, 0x20au); }
+        if (rsize >= 12) { ee_wr32(c, recv, 0); ee_wr32(c, recv + 4, 0x20eu); ee_wr32(c, recv + 8, 0x20eu); }
     } else {
         if (rsize >= 4) ee_wr32(c, recv, (u32)-1);
         if (num < 256 && !seen[num]++) fprintf(stderr, "mcserv: cmd %u -> no card\n", num);
