@@ -15,7 +15,7 @@ static s32 lgdev(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsize)
 }
 
 /* Memory card server (mcserv.irx), id 0x80000400.  There is no card: cmd 254 (sceMcInit) succeeds and reports
- * server versions; every other command answers result = -1 (sceMcResultNoCard).  The game (libmc) treats a
+ * server versions; every other command answers result = -10 (sceMcResultNoCard; -1 means 'card changed' and makes the game re-poll GetInfo forever).  The game (libmc) treats a
  * missing server handle as error -100 and never finishes its first queued card request otherwise. */
 static s32 mcserv(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsize) {
     (void)send; (void)ssize;
@@ -24,7 +24,7 @@ static s32 mcserv(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsize
     if (num == 254) {
         if (rsize >= 12) { ee_wr32(c, recv, 0); ee_wr32(c, recv + 4, 0x20eu); ee_wr32(c, recv + 8, 0x20eu); }
     } else {
-        if (rsize >= 4) ee_wr32(c, recv, (u32)-1);
+        if (rsize >= 4) ee_wr32(c, recv, (u32)-10); /* sceMcResultNoCard */
         if (num < 256 && !seen[num]++) fprintf(stderr, "mcserv: cmd %u -> no card\n", num);
     }
     return 0;

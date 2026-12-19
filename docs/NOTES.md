@@ -231,3 +231,8 @@ thread (main) even while all threads were blocked.  Now it returns a non-thread 
   so 0x125be8 returns -100 forever and the queue head never completes. The end-callback fix (round 9e) was unrelated (callback never ran since no RPC was issued).
   Added mcserv HLE (iop_services.c): cmd 254 -> result 0 + versions 0x20a, others -> -1 (no card). Needs user test.
 - Round 9g: libmc init (0x125078) rejects mcserv version < 522 and mcman version < 526 (clears cd+0x24 -> every card op fails with -100). mcserv HLE now reports 0x20e/0x20e.
+
+### Round 9h
+- diag with the fresh 9g build: sceMcInit (cmd 254) now succeeds, the first card request no longer fails with -100.
+- New behaviour: the game polls mcserv cmd 1 (GetInfo) forever; we answered -1 ("card changed"). Changed to -10 (no card).
+- Still no GS/DMA activity at frame 900 (task tree identical, scene 1). If it persists, next: padman HLE, RPC 0x80001300, loadfile RPCs.
