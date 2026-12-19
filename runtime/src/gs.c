@@ -139,6 +139,14 @@ static u64 reg[0x80];
 static u64 n_writes, n_prims, n_vertices, n_image_bytes;
 static u64 n_tri, n_sprite, n_line, n_point, n_pix;
 static Vtx vq[3];
+static struct { u64 tex0; u64 draws, pixels; } texuse[64]; static int ntexuse;
+static u64 cur_tex_idx = (u64)-1;
+static void note_tex(u32 ctx) {
+    u64 k = reg[0x06 + ctx] & 0x00FFFFFFFFFFFFFFull; int i;
+    for (i = 0; i < ntexuse; i++) if (texuse[i].tex0 == k) break;
+    if (i == ntexuse) { if (ntexuse == 64) return; texuse[ntexuse].tex0 = k; texuse[ntexuse].draws = 0; texuse[ntexuse].pixels = 0; ntexuse++; }
+    texuse[i].draws++; cur_tex_idx = (u64)i;
+}
 static int vcount;
 static u64 prim, rgbaq_lo; static float q_cur = 1.0f;
 static float cur_s, cur_t; static float cur_u, cur_v;
@@ -270,7 +278,7 @@ static void fragment(u32 ctx, int x, int y, u32 z, float fr, float fg, float fb,
     u32 fbp = (fr_reg & 0x1FF) * 32, fbw = (fr_reg >> 16) & 0x3F, fpsm = (fr_reg >> 24) & 0x3F; u32 fbmsk = (u32)(fr_reg >> 32);
     u32 zbp = (zb & 0x1FF) * 32, zpsm = ((zb >> 24) & 15) | 0x30; u32 zmsk = (zb >> 32) & 1;
     if (zpsm == 0x3A - 0 || zpsm == 0x3A) zpsm = Z16S; else if (zpsm == 0x32) zpsm = Z16; else if (zpsm == 0x31) zpsm = Z24; else zpsm = Z32;
-    n_pix++;
+    n_pix++; if (textured && cur_tex_idx < 64) texuse[cur_tex_idx].pixels++;
 
     int r = clampi((int)(fr + 0.5f), 0, 255), g = clampi((int)(fg + 0.5f), 0, 255), b = clampi((int)(fb + 0.5f), 0, 255), a = clampi((int)(fa + 0.5f), 0, 255);
     if (textured) {
@@ -346,6 +354,7 @@ static void fragment(u32 ctx, int x, int y, u32 z, float fr, float fg, float fb,
 
 /* ---------------------------------------------------------------- primitives */
 static void draw_sprite(u32 ctx, const Vtx *a, const Vtx *b, int textured, int fst, int abe) {
+    if (textured) note_tex(ctx);
     int x0 = (int)ceilf(fminf(a->x, b->x) - 0.5f), x1 = (int)ceilf(fmaxf(a->x, b->x) - 0.5f);
     int y0 = (int)ceilf(fminf(a->y, b->y) - 0.5f), y1 = (int)ceilf(fmaxf(a->y, b->y) - 0.5f);
     float dx = b->x - a->x, dy = b->y - a->y;
@@ -364,6 +373,7 @@ static void draw_sprite(u32 ctx, const Vtx *a, const Vtx *b, int textured, int f
 }
 
 static void draw_tri(u32 ctx, const Vtx *v0, const Vtx *v1, const Vtx *v2, int textured, int fst, int gouraud, int abe) {
+    if (textured) note_tex(ctx);
     float area = (v1->x - v0->x) * (v2->y - v0->y) - (v2->x - v0->x) * (v1->y - v0->y);
     if (area == 0) return;
     u64 sc = reg[0x40 + ctx];
@@ -535,6 +545,18 @@ void gs_print_stats(void) {
     fprintf(stderr, "gs raster: %llu tri, %llu sprite, %llu line, %llu point, %llu pixels\n",
             (unsigned long long)n_tri, (unsigned long long)n_sprite, (unsigned long long)n_line, (unsigned long long)n_point, (unsigned long long)n_pix);
 }
+
+void gs_print_texuse(void) {
+    for (int i = 0; i < ntexuse; i++) {
+        u64 t = texuse[i].tex0;
+        fprintf(stderr, "tex tbp=%04x tbw=%u psm=%u %ux%u tcc=%u tfun=%u cbp=%04x cpsm=%u csa=%u draws=%llu px=%llu\n", (u32)(t & 0x3FFF), (u32)((t >> 14) & 63), (u32)((t >> 20) & 63),
+                1 << ((t >> 26) & 15), 1 << ((t >> 30) & 15), (u32)((t >> 34) & 1), (u32)((t >> 35) & 3), (u32)((t >> 37) & 0x3FFF), (u32)((t >> 51) & 15), (u32)((t >> 56) & 31),
+                (unsigned long long)texuse[i].draws, (unsigned long long)texuse[i].pixels);
+    }
+}
+
+/* whole local memory as a 1024-wide CT32 picture (what was uploaded, regardless of format) */
+void gs_dump_vram_all(const char *path) { gs_dump_vram_png(path, 0, 16, 1024, 1024); }
 
 /* self test of the addressing: every pixel of a page maps to a distinct word/halfword/byte/nibble */
 int gs_selftest(void) {

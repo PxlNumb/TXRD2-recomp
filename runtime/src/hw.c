@@ -135,7 +135,7 @@ static void tick(R5900Ctx *c) {
         {   /* EE_PNG=f1,f2,..: write the displayed frame as frame_<n>.png (software GS reference) */
             static int npng = -1, nextpng; static unsigned long long pngs[16];
             if (npng < 0) { npng = 0; const char *e = getenv("EE_PNG"); while (e && *e && npng < 16) { pngs[npng++] = strtoull(e, (char **)&e, 10); if (*e == ',') e++; else break; } }
-            if (nextpng < npng && frames_done >= pngs[nextpng]) { char nm[64]; snprintf(nm, sizeof nm, "frame_%llu.png", pngs[nextpng]); gs_dump_png(nm); nextpng++; }
+            if (nextpng < npng && frames_done >= pngs[nextpng]) { char nm[64]; snprintf(nm, sizeof nm, "frame_%llu.png", pngs[nextpng]); gs_dump_png(nm); { char nv[64]; snprintf(nv, sizeof nv, "vram_%llu.png", pngs[nextpng]); gs_dump_vram_all(nv); gs_print_texuse(); } nextpng++; }
         }
         {   /* EE_POKE=frame:addr:value[,..]  (addr may be "ui+0x1c" = relative to the object at [0x501498]) -- experiments only */
             static int np = -1; static unsigned long long pf[8]; static char pa[8][24]; static u32 pv[8]; static int done[8];
