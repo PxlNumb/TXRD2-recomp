@@ -29,7 +29,8 @@ void ee_dma_write(R5900Ctx *c, u32 a, u32 v);
 static u32 intc_stat, intc_mask;
 static u64 gs_csr;
 static u8 regs[0x10000];       /* 0x10000000..0x1000FFFF backing store   */
-static u8 gsreg[0x2000];       /* 0x12000000..0x12001FFF                  */
+static u8 gsreg[0x2000];
+const u8 *ee_gs_priv(void) { return gsreg; }       /* 0x12000000..0x12001FFF                  */
 static u8 seen[0x4000];        /* log-once bitmap (by 16-byte slot)       */
 static u64 frames_done, last_stat;
 static int in_raise;
@@ -130,6 +131,11 @@ static void tick(R5900Ctx *c) {
             const char *e = getenv("EE_DUMP");
             while (e && *e && ndump < 8) { dumps[ndump++] = strtoull(e, (char **)&e, 10); if (*e == ',') e++; else break; }
             const char *x = getenv("EE_EXIT"); exit_at = x ? strtoull(x, 0, 10) : 0;
+        }
+        {   /* EE_PNG=f1,f2,..: write the displayed frame as frame_<n>.png (software GS reference) */
+            static int npng = -1, nextpng; static unsigned long long pngs[16];
+            if (npng < 0) { npng = 0; const char *e = getenv("EE_PNG"); while (e && *e && npng < 16) { pngs[npng++] = strtoull(e, (char **)&e, 10); if (*e == ',') e++; else break; } }
+            if (nextpng < npng && frames_done >= pngs[nextpng]) { char nm[64]; snprintf(nm, sizeof nm, "frame_%llu.png", pngs[nextpng]); gs_dump_png(nm); nextpng++; }
         }
         {   /* EE_POKE=frame:addr:value[,..]  (addr may be "ui+0x1c" = relative to the object at [0x501498]) -- experiments only */
             static int np = -1; static unsigned long long pf[8]; static char pa[8][24]; static u32 pv[8]; static int done[8];

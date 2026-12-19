@@ -257,3 +257,9 @@ thread (main) even while all threads were blocked.  Now it returns a non-thread 
 - Dead ends of rounds 9i/9j (iopheap, mcserv -10) were harmless but not the cause. EE_WATCHW is hex-only now (it parsed "3f3c50" as decimal in 9j).
 - New dump lines: SPAD (scratchpad 0x00..0x5c) and FLAGS.
 - Next: the GS model must really rasterize (Vulkan): decode GIF packets (PRIM, XYZ2, RGBAQ, ST/UV, TEX0, CLAMP, ALPHA, TEST, ZBUF, FRAME), texture upload via IMAGE (TRXDIR), CLUT, then present DISPFB.
+
+### Round 10a  -- software GS reference
+- runtime/src/gs.c is now a real (slow) software Graphics Synthesizer: 4 MB local memory with the true page/block/column swizzle (CT32/24/16/16S, T8, T4, T8H, T4HL/HH, Z*), host->local and local->local transfers, CSM1 CLUT, textured Gouraud triangles/sprites/lines/points, alpha test, destination alpha test, Z test, alpha blend, scissor, PNG dump of the display buffer (EE_PNG=f1,f2,.. -> frame_<n>.png).
+- tests/test_gs.c: synthetic check (CT32 texture, T8+CLUT, Gouraud+blend): `cc -Iruntime/include tests/test_gs.c runtime/src/gs.c runtime/src/gif.c -lm`. Addressing self-test confirms all four layouts are bijections.
+- Local runs with the zero-filled fake BUILD.DAT draw garbage, so real validation needs the user's run: run_diag.bat now collects frame_*.png.
+- Known gaps: mip-mapping, fog, dithering, PABE, FBA, PRMODECONT, texture wrap-mode corner cases, interlace/field handling, 16-bit CLUT CSM2, local->host.

@@ -15,6 +15,9 @@ void gs_write_image(const u8 *data, u32 bytes);
 void gif_process(const u8 *data, u32 bytes, int path);
 /* Print counters (frames, packets, primitives, ...). */
 void gs_print_stats(void);
+void gs_dump_png(const char *path);
+void gs_dump_vram_png(const char *path, u32 base_blocks, u32 bw, u32 w, u32 h);
+int gs_selftest(void);
 
 #ifdef __cplusplus
 }

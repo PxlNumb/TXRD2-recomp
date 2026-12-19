@@ -27,7 +27,7 @@ static void packed_reg(int id, const u8 *q) {
         (void)gs_q;
         break;
     }
-    case 2: gs_write_reg(0x02, lo); break;                                              /* ST (S,T) */
+    case 2: { extern void gs_set_q(u32); gs_write_reg(0x02, lo); gs_set_q((u32)hi); break; }   /* ST (S,T), Q in the third word */
     case 3: gs_write_reg(0x03, lo & 0x3FFF3FFF); break;                                 /* UV */
     case 4: {                                                                            /* XYZF2: ADC in bit 111 */
         u64 xy = (lo & 0xFFFF) | (((lo >> 32) & 0xFFFF) << 16);
