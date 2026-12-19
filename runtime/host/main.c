@@ -40,7 +40,7 @@ static int load_elf(const char *path, u8 *ram, u32 *entry) {
 
 int main(int argc, char **argv) {
     if (argc < 2) { fprintf(stderr, "usage: %s SLUS_213.94\n", argv[0]); return 2; }
-    fprintf(stderr, "txrd2 build: mcserv-nocard-10 (round 9h)\n");
+    fprintf(stderr, "txrd2 build: iopheap (round 9i)\n");
     g_ram = calloc(1, EE_RAM_SIZE);
     g_spad = calloc(1, EE_SPAD_SIZE);
     u32 entry;

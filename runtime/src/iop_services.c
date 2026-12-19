@@ -53,9 +53,34 @@ static s32 sound_drv(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rs
     return 0;
 }
 
+/* IOP heap server (0x80000003): cmd 1 = sceSifAllocIopHeap(size) -> recv[0] = IOP address (0 = failure),
+ * cmd 2 = sceSifFreeIopHeap(addr) -> 0.  Simple bump allocator over the part of IOP RAM above the
+ * resident modules; the addresses are only ever handed back to the IOP side, which is simulated. */
+static s32 iopheap(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsize) {
+    static u32 next = 0x00180000u;
+    for (u32 i = 0; i < rsize; i++) ee_wr8(c, recv + i, 0);
+    if (num == 1) {
+        u32 size = ssize >= 4 ? ee_rd32(c, send) : 0;
+        u32 addr = next;
+        next += (size + 63u) & ~63u;
+        if (next > 0x00200000u) { next = 0x00180000u; addr = next; next += (size + 63u) & ~63u; }
+        if (rsize >= 4) ee_wr32(c, recv, addr);
+    }
+    return 0;
+}
+
+/* LoadFile server (0x80000006): the game only sends its init command (255). */
+static s32 loadfile(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsize) {
+    (void)num; (void)send; (void)ssize;
+    for (u32 i = 0; i < rsize; i++) ee_wr8(c, recv + i, 0);
+    return 0;
+}
+
 void ee_iop_services_init(void) {
     ee_sif_register(0x00099900u, sound_drv);
     ee_sif_register(0x046D046Du, lgdev);
     ee_sif_register(0x80000400u, mcserv);
+    ee_sif_register(0x80000003u, iopheap);
+    ee_sif_register(0x80000006u, loadfile);
     ee_cdvd_init();
 }

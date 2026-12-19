@@ -236,3 +236,9 @@ thread (main) even while all threads were blocked.  Now it returns a non-thread 
 - diag with the fresh 9g build: sceMcInit (cmd 254) now succeeds, the first card request no longer fails with -100.
 - New behaviour: the game polls mcserv cmd 1 (GetInfo) forever; we answered -1 ("card changed"). Changed to -10 (no card).
 - Still no GS/DMA activity at frame 900 (task tree identical, scene 1). If it persists, next: padman HLE, RPC 0x80001300, loadfile RPCs.
+
+### Round 9i
+- diag 9h: card request queue now drains (QLIST heads 0). Data loading finishes (last CD read before the first GetInfo), still 0 GS/DMA, scene 1 idle.
+- Found: RPC 0x80000003 cmd 1 (sceSifAllocIopHeap, size at send[0], address in recv[0]) was answered with 0 = failure, twice, right before lgdev init (0x046D046D) and the 0x80001300 call. Added `iopheap` bump allocator (0x180000..0x200000) and a `loadfile` (0x80000006) stub.
+- Hot loop func_001448d0 is a bit-stream decompressor (UCL), i.e. normal loading work, not a stall.
+- Next if still idle: 0x80001300 (cmd 0x80001323, 144 bytes), padman/dbc, syscalls 0x4a/0x4b/0x71.
