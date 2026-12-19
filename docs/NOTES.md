@@ -242,3 +242,7 @@ thread (main) even while all threads were blocked.  Now it returns a non-thread 
 - Found: RPC 0x80000003 cmd 1 (sceSifAllocIopHeap, size at send[0], address in recv[0]) was answered with 0 = failure, twice, right before lgdev init (0x046D046D) and the 0x80001300 call. Added `iopheap` bump allocator (0x180000..0x200000) and a `loadfile` (0x80000006) stub.
 - Hot loop func_001448d0 is a bit-stream decompressor (UCL), i.e. normal loading work, not a stall.
 - Next if still idle: 0x80001300 (cmd 0x80001323, 144 bytes), padman/dbc, syscalls 0x4a/0x4b/0x71.
+
+### Round 9j
+- diag 9i (after iopheap): identical stall. The flip function 0x1538f0 runs every frame (891x) but func 0x152b30 (sends the GS draw buffer; struct args from [0x3f3c50..0x3f3c84]) never runs: gated by [0x3f3c74] != 0, which no code ever sets non-zero with a literal address (only zero writes in the flip itself). So it is set through a pointer/struct write elsewhere.
+- run_diag.bat now sets EE_WATCHW=3f3c50-3f3c90 to log every writer of that struct (watchw lines in saida.txt).

@@ -9,6 +9,7 @@ set EE_STATS=1
 set EE_TRACE_RPC=1
 set EE_TRACE_CD=1
 set EE_WATCH=
+set EE_WATCHW=3f3c50-3f3c90
 set EE_DUMP=600
 set EE_DUMP_ALL=
 
