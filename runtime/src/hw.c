@@ -179,6 +179,8 @@ static void tick(R5900Ctx *c) {
                         for (u32 i = 0; i < 0x98; i += 4) fprintf(stderr, " %08x", RD(o + i));
                         fprintf(stderr, "\n");
                     }
+                    { fprintf(stderr, "SPAD:"); for (u32 o = 0; o < 0x60; o += 4) fprintf(stderr, " %02x=%08x", o, (unsigned)ee_rd32(c, 0x70000000u + o)); fprintf(stderr, "\n"); }
+                    fprintf(stderr, "FLAGS 3fb084=%08x 3f3ec0=%08x 3f3ee0=%08x 3f3f20=%08x\n", RD(0x3fb084), RD(0x3f3ec0), RD(0x3f3ee0), RD(0x3f3f20));
                     fprintf(stderr, "BOOTVARS 3b3524=%02x 3b3518=%08x 3b352c=%08x 5014b0=%08x\n", (unsigned)ee_rd8(c, 0x3b3524), RD(0x3b3518), RD(0x3b352c), RD(0x5014b0));
                     {   /* request queue processed by the vsync callback 0x14da50 (list head [0x3f3bf4]) */
                         static const u32 heads[] = { 0x3f3bd4, 0x3f3be0, 0x3f3be8, 0x3f3bf4 };

@@ -736,7 +736,7 @@ void ee_watch_hit(R5900Ctx *c, u32 a, u64 v, int size) {
 void ee_watch_init(void) {
     const char *e = getenv("EE_WATCHW");
     if (!e) return;
-    char *end; u32 lo = (u32)strtoul(e, &end, 0), hi = lo;
-    if (*end == '-') hi = (u32)strtoul(end + 1, 0, 0);
+    char *end; u32 lo = (u32)strtoul(e, &end, 16), hi = lo;
+    if (*end == '-') hi = (u32)strtoul(end + 1, 0, 16);
     g_ee_watch[1] = lo & ~3u; g_ee_watch[2] = hi; g_ee_watch[0] = 1;
 }

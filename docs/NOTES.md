@@ -246,3 +246,14 @@ thread (main) even while all threads were blocked.  Now it returns a non-thread 
 ### Round 9j
 - diag 9i (after iopheap): identical stall. The flip function 0x1538f0 runs every frame (891x) but func 0x152b30 (sends the GS draw buffer; struct args from [0x3f3c50..0x3f3c84]) never runs: gated by [0x3f3c74] != 0, which no code ever sets non-zero with a literal address (only zero writes in the flip itself). So it is set through a pointer/struct write elsewhere.
 - run_diag.bat now sets EE_WATCHW=3f3c50-3f3c90 to log every writer of that struct (watchw lines in saida.txt).
+
+### Round 9k
+- The 9j diag had EE_WATCHW parsed as decimal/auto-base ("3f3c50" -> 3), so it watched address 3: no output. Fixed: EE_WATCHW is always hex now.
+- func 0x153f70 (graphics init, runs once from 0x1aa0c0) zeroes [0x3f3c74..0x3f3c84]; nothing else is known to set [0x3f3c74] != 0.
+
+### Round 9l  -- ROOT CAUSE of "the game never draws"
+- The per-frame kick (func 0x1a9400 -> 0x1532e0, chain heads from scratchpad [0x70000014]/[0x70000020]) always ran with valid chains, but our DMAC ignored every CHCR.STR write because D_CTRL.DMAE was 0: the game never writes D_CTRL (the BIOS leaves DMAE set on a real PS2). Fix: d_ctrl starts at 1.
+- Local run (real ELF + fake disc), 300 frames: DMA ch1 (VIF1) 291 transfers, ch2 (GIF) 293, gs 108743 register writes. First time GS traffic appears.
+- Dead ends of rounds 9i/9j (iopheap, mcserv -10) were harmless but not the cause. EE_WATCHW is hex-only now (it parsed "3f3c50" as decimal in 9j).
+- New dump lines: SPAD (scratchpad 0x00..0x5c) and FLAGS.
+- Next: the GS model must really rasterize (Vulkan): decode GIF packets (PRIM, XYZ2, RGBAQ, ST/UV, TEX0, CLAMP, ALPHA, TEST, ZBUF, FRAME), texture upload via IMAGE (TRXDIR), CLUT, then present DISPFB.

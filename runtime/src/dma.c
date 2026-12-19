@@ -10,7 +10,7 @@
 #define NCH 10
 typedef struct { u32 chcr, madr, qwc, tadr, asr0, asr1, sadr; } Chan;
 static Chan ch[NCH];
-static u32 d_ctrl, d_stat, d_pcr, d_sqwc, d_rbsr, d_rbor, d_stadr;
+static u32 d_ctrl = 1u /* BIOS leaves DMAE set; the game never writes D_CTRL */, d_stat, d_pcr, d_sqwc, d_rbsr, d_rbor, d_stadr;
 static const u32 chbase[NCH] = { 0x10008000, 0x10009000, 0x1000A000, 0x1000B000, 0x1000B400,
                                  0x1000C000, 0x1000C400, 0x1000C800, 0x1000D000, 0x1000D400 };
 static u64 n_xfer[NCH], n_vif_direct, n_vif_other;
