@@ -13,7 +13,7 @@
 #include "r5900.h"
 #include "ee_sif.h"
 
-#define MAX_SERVICES 32
+#define MAX_SERVICES 64
 static struct { u32 id; SifRpcHandler fn; } svc[MAX_SERVICES];
 static int nsvc;
 

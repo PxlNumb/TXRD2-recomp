@@ -1,3 +1,4 @@
+#include <stdlib.h>
 /* HLE of the IOP-side RPC servers the game talks to.  Each one answers the way the real
  * IRX module would, as far as the game's own checks show (see docs/NOTES.md). */
 #include <stdio.h>
@@ -76,7 +77,20 @@ static s32 loadfile(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsi
     return 0;
 }
 
+/* dbcman server (0x80001300, libdbc): cmd 0x80001363 = version query, the game wants 3.1x in recv[0]
+ * (anything else prints "libdbc: Module version mismatch").  Other commands: logged, zero reply. */
+static s32 dbcman(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsize) {
+    static int logged[64];
+    u32 first = ssize >= 4 ? ee_rd32(c, send) : 0;
+    if (getenv("EE_TRACE_DBC") && logged[num & 63]++ < 5)
+        fprintf(stderr, "dbc: cmd %08x ssize=%u rsize=%u arg0=%08x\n", num, ssize, rsize, first);
+    for (u32 i = 0; i < rsize; i++) ee_wr8(c, recv + i, 0);
+    if (num == 0x80001363u && rsize >= 4) ee_wr32(c, recv, 0x00000310u);
+    return 0;
+}
+
 void ee_iop_services_init(void) {
+    for (u32 id = 0x80001300u; id < 0x80001320u; id++) ee_sif_register(id, dbcman);
     ee_sif_register(0x00099900u, sound_drv);
     ee_sif_register(0x046D046Du, lgdev);
     ee_sif_register(0x80000400u, mcserv);
