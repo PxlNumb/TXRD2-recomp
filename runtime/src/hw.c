@@ -99,6 +99,9 @@ static void tick(R5900Ctx *c) {
     if (busy) return;
     busy = 1;
     { extern void ee_sif_run_pending(R5900Ctx *); ee_sif_run_pending(c); }
+    /* libdbc port table: dbcman's IOP side DMAs a 16-entry word table to 0x4c8680 (1 = device connected).
+     * Report port 0 as connected so the game proceeds to query it (RPC 0x80001303). */
+    if (!getenv("EE_NO_DBC_PORT")) ee_wr32(c, 0x4c8680u, 1u);
     if (!t0) t0 = now_ns();
     u64 f = (now_ns() - t0) * 5994ull / 100ull / 1000000000ull;   /* frames elapsed */
     while (frames_done < f) {

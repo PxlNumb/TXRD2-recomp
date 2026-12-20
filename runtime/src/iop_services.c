@@ -82,8 +82,9 @@ static s32 loadfile(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsi
 static s32 dbcman(R5900Ctx *c, u32 num, u32 send, u32 ssize, u32 recv, u32 rsize) {
     static int logged[64];
     u32 first = ssize >= 4 ? ee_rd32(c, send) : 0;
-    if (getenv("EE_TRACE_DBC") && logged[num & 63]++ < 5)
-        fprintf(stderr, "dbc: cmd %08x ssize=%u rsize=%u arg0=%08x\n", num, ssize, rsize, first);
+    if (getenv("EE_TRACE_DBC") && logged[num & 63]++ < 12)
+        fprintf(stderr, "dbc: cmd %08x ssize=%u rsize=%u words=%08x %08x %08x %08x %08x %08x\n", num, ssize, rsize, first,
+                ee_rd32(c, send + 4), ee_rd32(c, send + 8), ee_rd32(c, send + 12), ee_rd32(c, send + 16), ee_rd32(c, send + 20));
     for (u32 i = 0; i < rsize; i++) ee_wr8(c, recv + i, 0);
     if (num == 0x80001363u && rsize >= 4) ee_wr32(c, recv, 0x00000310u);
     return 0;
