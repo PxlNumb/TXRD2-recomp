@@ -146,6 +146,8 @@ static u32 logged_tex[64]; static int nlogged;
 void gs_log_start(int n) { log_left = n; }
 
 static void dump_tex_png(u32 ctx, const char *path);
+static u32 clut_entry(u64 tex0, u64 texclut_unused, u32 idx);
+static void texel(u32 ctx, int tx, int ty, int *r, int *g, int *b, int *a);
 static void note_tex(u32 ctx) {
     u64 k = reg[0x06 + ctx] & 0x00FFFFFFFFFFFFFFull; int i;
     for (i = 0; i < ntexuse; i++) if (texuse[i].tex0 == k) break;
@@ -153,7 +155,12 @@ static void note_tex(u32 ctx) {
     texuse[i].draws++; cur_tex_idx = (u64)i;
     if (log_left > 0 && log_ntex < 24) {
         int seen = 0; for (int j = 0; j < nlogged; j++) if (logged_tex[j] == (u32)i) seen = 1;
-        if (!seen && nlogged < 64) { logged_tex[nlogged++] = (u32)i; char nm[64]; snprintf(nm, sizeof nm, "tex_%02d.png", log_ntex++); dump_tex_png(ctx, nm); fprintf(stderr, "texdump %s: tex0=%016llx clamp=%016llx tex1=%016llx texa=%016llx\n", nm, (unsigned long long)reg[0x06 + ctx], (unsigned long long)reg[0x08 + ctx], (unsigned long long)reg[0x14 + ctx], (unsigned long long)reg[0x3B]); }
+        if (!seen && nlogged < 64) { logged_tex[nlogged++] = (u32)i; char nm[64]; snprintf(nm, sizeof nm, "tex_%02d.png", log_ntex++); dump_tex_png(ctx, nm); fprintf(stderr, "texdump %s: tex0=%016llx clamp=%016llx tex1=%016llx texa=%016llx\n", nm, (unsigned long long)reg[0x06 + ctx], (unsigned long long)reg[0x08 + ctx], (unsigned long long)reg[0x14 + ctx], (unsigned long long)reg[0x3B]);
+            { u64 t0 = reg[0x06 + ctx]; u32 psm = (t0 >> 20) & 63;
+              if (psm == T4 || psm == T8 || psm == T4HL || psm == T4HH || psm == T8H) { fprintf(stderr, "  clut:"); for (u32 k = 0; k < 16; k++) fprintf(stderr, " %08x", clut_entry(t0, 0, k) & 0x7FFFFFFFu); fprintf(stderr, "\n"); }
+              u32 w = 1u << ((t0 >> 26) & 15), h = 1u << ((t0 >> 30) & 15); if (w > 512) w = 512; if (h > 512) h = 512;
+              u32 hist[4] = {0, 0, 0, 0}; for (u32 y = 0; y < h; y += 2) for (u32 x = 0; x < w; x += 2) { int r, g, b, a; texel(ctx, (int)x, (int)y, &r, &g, &b, &a); hist[a == 0 ? 0 : (a < 0x80 ? 1 : (a == 0x80 ? 2 : 3))]++; }
+              fprintf(stderr, "  alpha hist (0, <80, ==80, >80): %u %u %u %u\n", hist[0], hist[1], hist[2], hist[3]); } }
     }
 }
 static int vcount;
