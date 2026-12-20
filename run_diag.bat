@@ -8,6 +8,7 @@ if "%~2"=="" (
 set EE_STATS=1
 set EE_TRACE_RPC=
 set EE_TRACE_CD=
+set EE_TRACE_DBC=1
 set EE_WATCH=
 set EE_WATCHW=
 set EE_DUMP=
