@@ -141,11 +141,20 @@ static u64 n_tri, n_sprite, n_line, n_point, n_pix;
 static Vtx vq[3];
 static struct { u64 tex0; u64 draws, pixels; } texuse[64]; static int ntexuse;
 static u64 cur_tex_idx = (u64)-1;
+static int log_left, log_ntex;
+static u32 logged_tex[64]; static int nlogged;
+void gs_log_start(int n) { log_left = n; }
+
+static void dump_tex_png(u32 ctx, const char *path);
 static void note_tex(u32 ctx) {
     u64 k = reg[0x06 + ctx] & 0x00FFFFFFFFFFFFFFull; int i;
     for (i = 0; i < ntexuse; i++) if (texuse[i].tex0 == k) break;
     if (i == ntexuse) { if (ntexuse == 64) return; texuse[ntexuse].tex0 = k; texuse[ntexuse].draws = 0; texuse[ntexuse].pixels = 0; ntexuse++; }
     texuse[i].draws++; cur_tex_idx = (u64)i;
+    if (log_left > 0 && log_ntex < 24) {
+        int seen = 0; for (int j = 0; j < nlogged; j++) if (logged_tex[j] == (u32)i) seen = 1;
+        if (!seen && nlogged < 64) { logged_tex[nlogged++] = (u32)i; char nm[64]; snprintf(nm, sizeof nm, "tex_%02d.png", log_ntex++); dump_tex_png(ctx, nm); fprintf(stderr, "texdump %s: tex0=%016llx clamp=%016llx tex1=%016llx texa=%016llx\n", nm, (unsigned long long)reg[0x06 + ctx], (unsigned long long)reg[0x08 + ctx], (unsigned long long)reg[0x14 + ctx], (unsigned long long)reg[0x3B]); }
+    }
 }
 static int vcount;
 static u64 prim, rgbaq_lo; static float q_cur = 1.0f;
@@ -429,6 +438,12 @@ static void vertex(u64 data, int is_draw, int is_xyzf) {
     last_xyz = data;
     n_vertices++;
     u32 type = (u32)(prim & 7);
+    if (log_left > 0 && is_draw) {
+        log_left--;
+        fprintf(stderr, "draw prim=%03llx ctx=%u v=(%.1f,%.1f z=%x) rgba=%02x%02x%02x%02x st=(%g,%g,%g) uv=(%g,%g) frame=%016llx alpha=%016llx test=%016llx zbuf=%016llx tex0=%016llx\n",
+                (unsigned long long)prim, ctx, v.x, v.y, v.z, (u32)v.r, (u32)v.g, (u32)v.b, (u32)v.a, v.s, v.t, v.q, v.u, v.v,
+                (unsigned long long)reg[0x4C + ctx], (unsigned long long)reg[0x42 + ctx], (unsigned long long)reg[0x47 + ctx], (unsigned long long)reg[0x4E + ctx], (unsigned long long)reg[0x06 + ctx]);
+    }
     int tme = (prim >> 4) & 1, fst = (prim >> 8) & 1, iip = (prim >> 3) & 1, abe = (prim >> 6) & 1;
     switch (type) {
     case 0: vq[0] = v; vcount = 1; if (is_draw) { fragment(ctx, (int)floorf(v.x), (int)floorf(v.y), v.z, v.r, v.g, v.b, v.a, v.s, v.t, v.q, v.u, v.v, tme, fst, abe); n_point++; } vcount = 0; break;
@@ -537,6 +552,31 @@ void gs_dump_vram_png(const char *path, u32 base_blocks, u32 bw, u32 w, u32 h) {
         o[0] = (u8)v; o[1] = (u8)(v >> 8); o[2] = (u8)(v >> 16);
     }
     write_png(path, rgb, w, h); free(rgb);
+}
+
+static void dump_tex_png(u32 ctx, const char *path) {
+    u64 t0 = reg[0x06 + ctx];
+    u32 w = 1u << ((t0 >> 26) & 15), h = 1u << ((t0 >> 30) & 15);
+    if (w > 512) w = 512; if (h > 512) h = 512;
+    u32 ow = w + 40;                                   /* texture + a 16x16 CLUT strip to the right */
+    u8 *rgb = calloc((size_t)ow * h * 3, 1);
+    for (u32 y = 0; y < h; y++) for (u32 x = 0; x < w; x++) {
+        int r, g, b, a; texel(ctx, (int)x, (int)y, &r, &g, &b, &a);
+        u8 *o = rgb + ((size_t)y * ow + x) * 3; o[0] = (u8)r; o[1] = (u8)g; o[2] = (u8)b;
+    }
+    u32 psm = (t0 >> 20) & 63;
+    if (psm == T8 || psm == T4 || psm == T8H || psm == T4HL || psm == T4HH) {
+        u32 n = (psm == T8 || psm == T8H) ? 256 : 16;
+        for (u32 i = 0; i < n && i < 256; i++) {
+            u32 e = clut_entry(t0, 0, i); int r, g, b;
+            if (e & 0x80000000u) { r = (e & 31) << 3; g = ((e >> 5) & 31) << 3; b = ((e >> 10) & 31) << 3; } else { r = e & 255; g = (e >> 8) & 255; b = (e >> 16) & 255; }
+            for (u32 dy = 0; dy < 2; dy++) for (u32 dx = 0; dx < 2; dx++) {
+                u32 xx = w + 4 + (i & 15) * 2 + dx, yy = (i >> 4) * 2 + dy; if (yy >= h) continue;
+                u8 *o = rgb + ((size_t)yy * ow + xx) * 3; o[0] = (u8)r; o[1] = (u8)g; o[2] = (u8)b;
+            }
+        }
+    }
+    write_png(path, rgb, ow, h); free(rgb);
 }
 
 void gs_print_stats(void) {

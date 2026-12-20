@@ -132,6 +132,11 @@ static void tick(R5900Ctx *c) {
             while (e && *e && ndump < 8) { dumps[ndump++] = strtoull(e, (char **)&e, 10); if (*e == ',') e++; else break; }
             const char *x = getenv("EE_EXIT"); exit_at = x ? strtoull(x, 0, 10) : 0;
         }
+        {   /* EE_GSLOG=frame: from that frame on log the first 400 draw calls and dump the textures they use */
+            static int gl = -1; static unsigned long long glf; static int gld;
+            if (gl < 0) { const char *e = getenv("EE_GSLOG"); gl = e ? 1 : 0; glf = e ? strtoull(e, 0, 10) : 0; }
+            if (gl && !gld && frames_done >= glf) { gld = 1; gs_log_start(400); }
+        }
         {   /* EE_PNG=f1,f2,..: write the displayed frame as frame_<n>.png (software GS reference) */
             static int npng = -1, nextpng; static unsigned long long pngs[16];
             if (npng < 0) { npng = 0; const char *e = getenv("EE_PNG"); while (e && *e && npng < 16) { pngs[npng++] = strtoull(e, (char **)&e, 10); if (*e == ',') e++; else break; } }

@@ -19,6 +19,7 @@ void gs_dump_png(const char *path);
 void gs_dump_vram_png(const char *path, u32 base_blocks, u32 bw, u32 w, u32 h);
 int gs_selftest(void);
 void gs_print_texuse(void);
+void gs_log_start(int n);
 void gs_dump_vram_all(const char *path);
 
 #ifdef __cplusplus
